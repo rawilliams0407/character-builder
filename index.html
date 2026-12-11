@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eightfold Accord Character Builder</title>
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--ink:#222;--mute:#666;--line:#d8d1c6;--acc:#7a2e2e}
+@media (prefers-color-scheme:dark){:root{--bg:#17151a;--card:#211e25;--ink:#eee;--mute:#aaa;--line:#3a3542;--acc:#d98c7a}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;max-width:100%;box-sizing:border-box}
+button{cursor:pointer}button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+label{display:block;margin:10px 0}label.c{display:inline-block;margin:4px 12px 4px 0}
+textarea,.wide{width:100%}
+h2{margin-top:0}h3{margin:18px 0 6px}
+.mute{color:var(--mute);font-size:14px}.spell{margin:4px 0}.spell .note{margin-bottom:0}.note{margin:-2px 0 8px 24px}
+.rec2,.rec1{border:2px solid var(--acc);border-radius:8px;padding:4px 8px}.rec2{background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:600}.rec1{border-style:dashed}.bad{color:var(--acc);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px}
+.stats div{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.stats b{display:block;font-size:22px}
+@media print{nav,.noprint{display:none}body{background:#fff;color:#000}section{border:0;padding:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>The Eightfold Accord</h1>
+<p class="mute">Level 1 character builder. Your progress is saved in this browser.</p>
+<nav id="nav"></nav>
+<section id="view"></section>
+<p class="mute">Includes material from the System Reference Document 5.2.1 by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd, licensed under CC-BY-4.0.</p>
+</main>
+<script>
+"use strict";
+const AB=["Strength","Dexterity","Constitution","Intelligence","Wisdom","Charisma"];
+const SKILLS={Acrobatics:1,"Animal Handling":4,Arcana:3,Athletics:0,Deception:5,History:3,Insight:4,Intimidation:5,Investigation:3,Medicine:4,Nature:3,Perception:4,Performance:5,Persuasion:5,Religion:3,"Sleight of Hand":1,Stealth:1,Survival:4};
+const ALL=Object.keys(SKILLS);
+const list=s=>s.split(",");
+// hd hit die, sv saves, n skill picks, sk skill list, ar armor, wp weapons, kit options [items, gold], sp [cantrips, prepared, ability]
+const C={
+Artificer:{hd:8,sv:[2,3],n:2,sk:list("Arcana,History,Investigation,Medicine,Nature,Perception,Sleight of Hand"),ar:"Light, Medium, Shields",wp:"Simple",kit:[["Studded Leather Armor,Dagger,Thieves' Tools,Tinker's Tools,Dungeoneer's Pack",16],["",150]],sp:[2,2,3],tool:"Thieves' Tools, Tinker's Tools"},
+Barbarian:{hd:12,sv:[0,2],n:2,sk:list("Animal Handling,Athletics,Intimidation,Nature,Perception,Survival"),ar:"Light, Medium, Shields",wp:"Simple, Martial",kit:[["Greataxe,Handaxe x4,Explorer's Pack",15],["",75]]},
+Bard:{hd:8,sv:[1,5],n:3,sk:ALL,ar:"Light",wp:"Simple",kit:[["Leather Armor,Dagger x2,Musical Instrument,Entertainer's Pack",19],["",90]],sp:[2,4,5]},
+Cleric:{hd:8,sv:[4,5],n:2,sk:list("History,Insight,Medicine,Persuasion,Religion"),ar:"Light, Medium, Shields",wp:"Simple",kit:[["Chain Shirt,Shield,Mace,Holy Symbol,Priest's Pack",7],["",110]],sp:[3,4,4],order:["Protector","Thaumaturge"]},
+Druid:{hd:8,sv:[3,4],n:2,sk:list("Animal Handling,Arcana,Insight,Medicine,Nature,Perception,Religion,Survival"),ar:"Light, Shields",wp:"Simple",kit:[["Leather Armor,Shield,Sickle,Quarterstaff,Explorer's Pack,Herbalism Kit",9],["",50]],sp:[2,4,4],order:["Magician","Warden"],tool:"Herbalism Kit"},
+Fighter:{hd:10,sv:[0,2],n:2,sk:list("Acrobatics,Animal Handling,Athletics,History,Insight,Intimidation,Perception,Persuasion,Survival"),ar:"Light, Medium, Heavy, Shields",wp:"Simple, Martial",kit:[["Chain Mail,Greatsword,Flail,Javelin x8,Dungeoneer's Pack",4],["Studded Leather Armor,Scimitar,Shortsword,Longbow,Arrows x20,Quiver,Dungeoneer's Pack",11],["",155]],style:1},
+Monk:{hd:8,sv:[0,1],n:2,sk:list("Acrobatics,Athletics,History,Insight,Religion,Stealth"),ar:"None",wp:"Simple, Martial (Light)",kit:[["Spear,Dagger x5,Artisan's Tools or Instrument,Explorer's Pack",11],["",50]]},
+Paladin:{hd:10,sv:[4,5],n:2,sk:list("Athletics,Insight,Intimidation,Medicine,Persuasion,Religion"),ar:"Light, Medium, Heavy, Shields",wp:"Simple, Martial",kit:[["Chain Mail,Shield,Longsword,Javelin x6,Holy Symbol,Priest's Pack",9],["",150]],sp:[0,2,5]},
+Ranger:{hd:10,sv:[0,1],n:3,sk:list("Animal Handling,Athletics,Insight,Investigation,Nature,Perception,Stealth,Survival"),ar:"Light, Medium, Shields",wp:"Simple, Martial",kit:[["Studded Leather Armor,Scimitar,Shortsword,Longbow,Arrows x20,Quiver,Druidic Focus,Explorer's Pack",7],["",150]],sp:[0,2,4]},
+Rogue:{hd:8,sv:[1,3],n:4,sk:list("Acrobatics,Athletics,Deception,Insight,Intimidation,Investigation,Perception,Persuasion,Sleight of Hand,Stealth"),ar:"Light",wp:"Simple, Martial (Finesse or Light)",kit:[["Leather Armor,Dagger x2,Shortsword,Shortbow,Arrows x20,Quiver,Thieves' Tools,Burglar's Pack",8],["",100]],tool:"Thieves' Tools",expert:2},
+Sorcerer:{hd:6,sv:[2,5],n:2,sk:list("Arcana,Deception,Insight,Intimidation,Persuasion,Religion"),ar:"None",wp:"Simple",kit:[["Spear,Dagger x2,Arcane Focus,Dungeoneer's Pack",28],["",50]],sp:[4,2,5]},
+Warlock:{hd:8,sv:[4,5],n:2,sk:list("Arcana,Deception,History,Intimidation,Investigation,Nature,Religion"),ar:"Light",wp:"Simple",kit:[["Leather Armor,Sickle,Dagger x2,Arcane Focus,Book,Scholar's Pack",15],["",100]],sp:[2,2,5]},
+Wizard:{hd:6,sv:[3,4],n:2,sk:list("Arcana,History,Insight,Investigation,Medicine,Nature,Religion"),ar:"None",wp:"Simple",kit:[["Dagger x2,Quarterstaff,Robe,Spellbook,Scholar's Pack",5],["",55]],sp:[3,4,3]}
+};
+// name|abilities (0=Str ... 5=Cha)|skills|tool|feat|equipment|gold|what it means; "#" lines name the book group
+const BGDATA=`#Common
+Acolyte|345|Insight,Religion|Calligrapher's Supplies|Magic Initiate (Cleric)|Calligrapher's Supplies,Book (prayers),Holy Symbol,Parchment (10 sheets),Robe|8|You served in a temple.
+Artisan|013|Investigation,Persuasion|Artisan's Tools (your choice)|Crafter|Artisan's Tools,Pouch x2,Traveler's Clothes|32|You learned a craft and sold your work.
+Charlatan|125|Deception,Sleight of Hand|Forgery Kit|Skilled|Forgery Kit,Costume,Fine Clothes|15|You lived by cons and false identities.
+Criminal|123|Sleight of Hand,Stealth|Thieves' Tools|Alert|Dagger x2,Thieves' Tools,Crowbar,Pouch x2,Traveler's Clothes|16|You got by on the wrong side of the law.
+Entertainer|015|Acrobatics,Performance|Musical Instrument (your choice)|Musician|Musical Instrument,Costume x2,Mirror,Perfume,Traveler's Clothes|11|You performed for crowds.
+Farmer|024|Animal Handling,Nature|Carpenter's Tools|Tough|Sickle,Carpenter's Tools,Healer's Kit,Iron Pot,Shovel,Traveler's Clothes|30|You worked the land.
+Guard|034|Athletics,Perception|Gaming Set (your choice)|Alert|Spear,Light Crossbow,Bolts x20,Gaming Set,Hooded Lantern,Manacles,Quiver,Traveler's Clothes|12|You stood watch and kept order.
+Guide|124|Stealth,Survival|Cartographer's Tools|Magic Initiate (Druid)|Shortbow,Arrows x20,Cartographer's Tools,Bedroll,Quiver,Tent,Traveler's Clothes|3|You led travelers through the wilds.
+Hermit|245|Medicine,Religion|Herbalism Kit|Healer|Quarterstaff,Herbalism Kit,Bedroll,Book (philosophy),Lamp,Oil (3 flasks),Traveler's Clothes|16|You lived apart in quiet study.
+Merchant|235|Animal Handling,Persuasion|Navigator's Tools|Lucky|Navigator's Tools,Pouch x2,Traveler's Clothes|22|You traded goods and traveled.
+Noble|035|History,Persuasion|Gaming Set (your choice)|Skilled|Gaming Set,Fine Clothes,Perfume|29|You were born to wealth and title.
+Sage|234|Arcana,History|Calligrapher's Supplies|Magic Initiate (Wizard)|Quarterstaff,Calligrapher's Supplies,Book (history),Parchment (8 sheets),Robe|8|You spent years studying.
+Sailor|014|Acrobatics,Perception|Navigator's Tools|Tavern Brawler|Dagger,Navigator's Tools,Rope,Traveler's Clothes|20|You worked aboard ships.
+Scribe|134|Investigation,Perception|Calligrapher's Supplies|Skilled|Calligrapher's Supplies,Fine Clothes,Lamp,Oil (3 flasks),Parchment (12 sheets)|23|You copied and recorded documents.
+Soldier|012|Athletics,Intimidation|Gaming Set (your choice)|Savage Attacker|Spear,Shortbow,Arrows x20,Gaming Set,Healer's Kit,Quiver,Traveler's Clothes|14|You trained and served as a fighter.
+Wayfarer|145|Insight,Stealth|Thieves' Tools|Lucky|Dagger x2,Thieves' Tools,Gaming Set,Bedroll,Pouch x2,Traveler's Clothes|16|You grew up surviving on the streets.
+#Eberron
+Aberrant Heir|025|History,Intimidation|Disguise Kit|Aberrant Dragonmark|Dagger,Disguise Kit,Costume,Traveler's Clothes|16|You carry a strange, unwanted magical mark.
+Archaeologist|134|History,Survival|Cartographer's Tools|Skilled|Cartographer's Tools,Bullseye Lantern,Map,Map or Scroll Case,Shovel,Tent,Traveler's Clothes|17|You dug into old ruins.
+House Agent|035|Investigation,Persuasion|Artisan's Tools (your choice)|Lucky|Artisan's Tools,Fine Clothes|20|You worked for a great family business.
+House Cannith Heir|013|Investigation,Sleight of Hand|Artisan's Tools (your choice)|Mark of Making|Artisan's Tools,Crowbar,Fine Clothes,Pouch x2|17|Born to a house of makers.
+House Deneith Heir|024|Insight,Perception|Gaming Set (your choice)|Mark of Sentinel|Spear,Shortbow,Arrows x20,Gaming Set,Fine Clothes,Healer's Kit,Quiver|1|Born to a house of guards.
+House Ghallanda Heir|145|Insight,Persuasion|Cook's Utensils|Mark of Hospitality|Cook's Utensils,Fine Clothes,Iron Pot,Lamp,Oil (5 flasks),Perfume|26|Born to a house of innkeepers.
+House Jorasco Heir|124|Medicine,Stealth|Herbalism Kit|Mark of Healing|Herbalism Kit,Fine Clothes,Healer's Kit|25|Born to a house of healers.
+House Kundarak Heir|023|Arcana,Investigation|Thieves' Tools|Mark of Warding|Thieves' Tools,Fine Clothes|10|Born to a house of bankers and locks.
+House Lyrandar Heir|015|Acrobatics,Nature|Navigator's Tools|Mark of Storm|Navigator's Tools,Fine Clothes|10|Born to a house of sailors and storms.
+House Medani Heir|134|Insight,Investigation|Disguise Kit|Mark of Detection|Disguise Kit,Fine Clothes|10|Born to a house of investigators.
+House Orien Heir|123|Acrobatics,Athletics|Cartographer's Tools|Mark of Passage|Cartographer's Tools,Fine Clothes,Map,Map or Scroll Case|18|Born to a house of couriers.
+House Phiarlan Heir|145|Deception,Stealth|Disguise Kit|Mark of Shadow|Disguise Kit,Fine Clothes|10|Born to a house of performers and spies.
+House Sivis Heir|345|History,Perception|Calligrapher's Supplies|Mark of Scribing|Calligrapher's Supplies,Fine Clothes,Ink,Ink Pen x5,Paper (30 sheets),Parchment (9 sheets)|8|Born to a house of messengers and scribes.
+House Tharashk Heir|234|Perception,Survival|Gaming Set (your choice)|Mark of Finding|Gaming Set,Climber's Kit,Fine Clothes,Hunting Trap,Manacles|2|Born to a house of trackers.
+House Thuranni Heir|135|Performance,Stealth|Musical Instrument (your choice)|Mark of Shadow|Musical Instrument,Costume,Fine Clothes|13|Born to a house of shadowy performers.
+House Vadalis Heir|245|Animal Handling,Nature|Herbalism Kit|Mark of Handling|Herbalism Kit,Fine Clothes,Net|29|Born to a house of animal breeders.
+Inquisitive|235|Insight,Investigation|Thieves' Tools|Alert|Thieves' Tools,Bullseye Lantern,Crowbar,Oil (10 flasks),Traveler's Clothes|10|You solved cases as a detective.
+#Faerun
+Chondathan Freebooter|014|Athletics,Sleight of Hand|Weaver's Tools|Skilled|Dagger,Weaver's Tools,Backpack,Ball Bearings,Basket,Bedroll,Bucket,Rations (3 days),Rope,Signal Whistle,Traveler's Clothes|38|A roving adventurer and raider.
+Dead Magic Dweller|024|Medicine,Survival|Leatherworker's Tools|Healer|Greatclub,Leatherworker's Tools,Bedroll,Blanket,Healer's Kit,Pole,Rations (3 days),Tent,Tinderbox,Torch x5,Traveler's Clothes,Waterskin|32|You survived where magic fails.
+Dragon Cultist|123|Deception,Stealth|Calligrapher's Supplies|Cult of the Dragon Initiate|Calligrapher's Supplies,Dagger,Glass Bottle,Lamp,Manacles,Oil (5 flasks),Pouch x2,Robe,Rope|30|You once served a dragon-worshipping cult.
+Emerald Enclave Caretaker|234|Nature,Survival|Herbalism Kit|Emerald Enclave Fledgling|Shortbow,Arrows x20,Herbalism Kit,Bedroll,Blanket,Pouch,Tent,Traveler's Clothes|13|You protected the natural world.
+Flaming Fist Mercenary|025|Intimidation,Perception|Smith's Tools|Tough|Mace,Smith's Tools,Fine Clothes,Manacles,Portable Ram|4|You served in a mercenary company.
+Genie Touched|145|Perception,Persuasion|Glassblower's Tools|Magic Initiate (Wizard)|Light Hammer,Glassblower's Tools,Fine Clothes,Lamp,Oil (3 flasks),Waterskin|2|A genie's magic changed your life.
+Harper|135|Performance,Sleight of Hand|Disguise Kit|Harper Agent|Disguise Kit,Bedroll,Costume,Grappling Hook,Rope,Traveler's Clothes|14|A secret agent working for good.
+Ice Fisher|012|Animal Handling,Athletics|Woodcarver's Tools|Alert|Woodcarver's Tools,Basket,Block and Tackle,Bucket,Chain,Hunting Trap,Net,Pole,Rations (3 days),Rope,Traveler's Clothes|32|You fished frozen waters.
+Knight Of The Gauntlet|034|Athletics,Medicine|Smith's Tools|Tyro of the Gauntlet|Spear,Smith's Tools,Bullseye Lantern,Holy Symbol,Manacles,Oil (5 flasks),Tinderbox,Traveler's Clothes|9|You joined an order of holy defenders.
+Lords' Alliance Vassal|035|Insight,Persuasion|Calligrapher's Supplies|Lords' Alliance Agent|Javelin x2,Calligrapher's Supplies,Fine Clothes,Ink,Ink Pen x5,Parchment (9 sheets)|13|You served an alliance of cities.
+Moonwell Pilgrim|245|Nature,Performance|Painter's Supplies|Magic Initiate (Druid)|Quarterstaff,Painter's Supplies,Bedroll,Bell,Pouch,Robe,String,Traveler's Clothes,Waterskin|34|You journeyed to sacred pools.
+Mulhorandi Tomb Raider|123|Investigation,Religion|Mason's Tools|Lucky|Dagger,Light Hammer,Mason's Tools,Backpack,Bedroll,Crowbar,Ladder,Pole,Pouch x2,Rope,String,Tinderbox,Torch x5,Traveler's Clothes,Waterskin|26|You looted ancient tombs.
+Mythalkeeper|345|Arcana,History|Jeweler's Tools|Crafter|Quarterstaff,Jeweler's Tools,Perfume,Pouch,Robe,Shovel,String,Waterskin|16|You tended ancient magical wards.
+Purple Dragon Squire|045|Animal Handling,Insight|Navigator's Tools|Purple Dragon Rook|Spear,Navigator's Tools,Fine Clothes|9|You trained as a knight's squire.
+Rashemi Wanderer|025|Intimidation,Perception|Cartographer's Tools|Tough|Cartographer's Tools,Backpack,Bedroll,Hooded Lantern,Oil (3 flasks),Rope,Tinderbox,Traveler's Clothes,Waterskin|23|A hardy traveler from a distant land.
+Shadowmasters Exile|135|Acrobatics,Stealth|Thieves' Tools|Savage Attacker|Dagger x2,Thieves' Tools,Caltrops,Costume,Grappling Hook,Iron Spikes,Mirror,Pouch x2,Rope,Traveler's Clothes|3|You fled a guild of shadow thieves.
+Spellfire Initiate|235|Arcana,Perception|Gaming Set (your choice)|Spellfire Spark|Gaming Set,Arcane Focus,Pouch x2,Traveler's Clothes|36|You carry a rare spark of raw magic.
+Zhentarim Mercenary|015|Intimidation,Perception|Forgery Kit|Zhentarim Ruffian|Club,Dagger,Forgery Kit,Fine Clothes,Hooded Lantern,Oil (3 flasks),Pouch x2,String,Tinderbox|11|A hired hand for a shady network.
+#Ravenloft
+Haunted One|245|Arcana,Survival|Gaming Set (your choice)|Survivor|Gaming Set,Crowbar,Holy Water,Mirror,Oil (2 flasks),Signal Whistle,Tinderbox,Traveler's Clothes,Torch x5,Waterskin|14|Something terrible still follows you.
+Investigator|345|Insight,Investigation|Disguise Kit|Sharp Eye|Disguise Kit,Manacles,Shovel,Traveler's Clothes,Vial x3|16|You dug into dark mysteries.
+Mist Wanderer|124|Survival,Stealth|Artisan's Tools (your choice)|Mist Walker|Artisan's Tools,Lamp,Oil (5 flasks),Pouch,Rope,Tinderbox,Traveler's Clothes|30|You came through strange mists.
+Spirit Medium|234|Insight,Religion|Gaming Set (your choice)|Gathered Whispers|Dagger,Gaming Set,Basket,Bell,Candle x8,Ink,Ink Pen,Paper (5 sheets),Tinderbox,Traveler's Clothes|32|The dead speak to you.
+#Arcana Unleashed
+Agent of the Ninth Quill|135|Arcana,Sleight of Hand|Thieves' Tools|Arcane Infiltrator|Dagger,Light Hammer,Thieves' Tools,Iron Spikes,Rope,Traveler's Clothes|17|A magical spy.
+Bejeweled Conclave Spy|145|Deception,Perception|Disguise Kit|Arcane Eloquence|Disguise Kit,Fine Clothes,Perfume|5|A charming spy for a secretive circle.
+Cosmic Dawn Experiment|012|Athletics,Survival|Artisan's Tools (your choice)|Transmuted Anatomy|Artisan's Tools,Backpack,Robe,Traveler's Clothes|30|Magic experiments reshaped your body.
+Covenant of the Grave Recruit|034|History,Medicine|Herbalism Kit|Arcane Undertaker|Dagger,Herbalism Kit,Book (anatomy),Shovel|16|You tended the dead.
+Crucible Storm Chaser|023|Athletics,Nature|Glassblower's Tools|Arcane Overload|Glassblower's Tools,Backpack,Rope,Traveler's Clothes|15|You chased magical storms.
+Familiar Trainer|234|Animal Handling,Arcana|Gaming Set (your choice)|Familiar Friend|Quarterstaff,Gaming Set,Bedroll,Bell,String,Tinderbox,Traveler's Clothes,Waterskin|44|You raised magical companions.
+Horizon Weaver Initiate|124|Acrobatics,Survival|Weaver's Tools|Portal Jumper|Shortbow,Arrows x20,Weaver's Tools,Map,Quiver,Rope,Traveler's Clothes|18|You studied portals and far places.
+Phantasmic Circus Trouper|125|Deception,Performance|Disguise Kit|Arcane Artist|Disguise Kit,Gaming Set,Costume,Mirror,Traveler's Clothes|12|You performed in a magical circus.
+Seer Apprentice|345|History,Insight|Navigator's Tools|Arcane Omens|Navigator's Tools,Candle x8,Ink,Ink Pen,Parchment (9 sheets),Pouch,Tinderbox,Traveler's Clothes|11|You learned to read omens.
+Ward of the Sheltering Hands|245|Insight,Medicine|Cook's Utensils|Arcane Safeguard|Cook's Utensils,Blanket,Healer's Kit,Lamp,Oil (3 flasks),Tinderbox,Traveler's Clothes,Waterskin|40|You were raised by magical caretakers.
+#Project Lamordia
+Discredited Neural Tuner|013|Medicine,Nature|Tinker's Tools|Gathered Whispers|Tinker's Tools|0|A disgraced mind-science researcher.
+Fabricated Mind|135|Deception,Insight|Forgery Kit|Echoing Soul|Forgery Kit,Fine Clothes,Ink,Ink Pen x2,Iron Spikes x3|7|Your memories were made for you.
+Mutated Commuter|245|Arcana,Investigation|Gaming Set (your choice)|Aberrant Anatomy|Gaming Set,Book (horror novel),Flask,Lock,Signal Whistle,Traveler's Clothes|11|An accident left you changed.
+Reconstructed Runaway|024|Athletics,Medicine|Smith's Tools|Symbiotic Being|Smith's Tools,Bullseye Lantern,Caltrops,Chain,Crowbar,Grappling Hook,Oil (3 flasks)|9|You were rebuilt and escaped.
+#Other
+Carouser|135|Deception,Persuasion|Gaming Set (your choice)|Tireless Reveler|Dagger,Gaming Set,Fine Clothes,Glass Bottle,Mirror,Perfume,Pouch,Tinderbox|19|You lived for parties.
+Flaming Fist Outcast|013|Athletics,History|Smith's Tools|Savage Attacker|Mace,Smith's Tools,Blanket,Lamp,Oil (5 flasks),Tinderbox,Traveler's Clothes|21|Thrown out of a mercenary company.
+Guild Debtor|145|Stealth,Survival|Disguise Kit|Skilled|Dagger,Disguise Kit,Costume,Traveler's Clothes|16|You owe a guild money.
+Lorwyn Expert|024|Athletics,Nature|Cartographer's Tools|Child of the Sun|Quarterstaff,Cartographer's Tools,Backpack,Basket,Parchment (4 sheets),Rope,Traveler's Clothes|29|You know a sunlit fairy-tale land.
+Pact Seeker|235|Arcana,Persuasion|Calligrapher's Supplies|Planar Pact feat|Book,Calligrapher's Supplies,Ink,Ink Pen,Parchment (10 sheets),Traveler's Clothes|2|You sought bargains with otherworldly powers.
+Shadowmoor Expert|135|Acrobatics,Deception|Glassblower's Tools|Shadowmoor Hexer|Dagger,Glassblower's Tools,Backpack,Hunting Trap,Lamp,Oil (3 flasks),Traveler's Clothes,Waterskin|8|You know a gloomy fairy-tale land.`;
+const BG={},BGGROUPS={};
+let group="";
+for(const row of BGDATA.split("\n")){
+  if(row[0]==="#"){group=row.slice(1);BGGROUPS[group]=[];continue}
+  const [n,ab,sk,tool,feat,kit,gp,story]=row.split("|");
+  BG[n]={ab:[...ab].map(Number),sk:list(sk),tool,feat,kit,gp:+gp,story};BGGROUPS[group].push(n);
+}
+// backgrounds that let you swap their feat for another
+const FEATPICK=["Haunted One","Investigator","Mist Wanderer","Spirit Medium","Discredited Neural Tuner","Fabricated Mind","Mutated Commuter","Reconstructed Runaway","Pact Seeker"];
+// weapon mastery: how many each class picks, each weapon's property, and what it does
+const MASTERS={Barbarian:2,Fighter:3,Paladin:2,Ranger:2,Rogue:2};
+const MASTERY={Club:"Slow",Dagger:"Nick",Handaxe:"Vex",Javelin:"Slow",Mace:"Sap",Quarterstaff:"Topple",Sickle:"Nick",Spear:"Sap","Light Crossbow":"Slow",Shortbow:"Vex",Battleaxe:"Topple",Flail:"Sap",Glaive:"Graze",Greataxe:"Cleave",Greatsword:"Graze",Longsword:"Sap",Rapier:"Vex",Scimitar:"Nick",Shortsword:"Vex",Warhammer:"Push",Greatclub:"Push","Light Hammer":"Nick","Hand Crossbow":"Vex","Heavy Crossbow":"Push",Longbow:"Slow"};
+const PROPERTY={Cleave:"after a melee hit, attack a second creature next to the first, once per turn",Graze:"a miss still deals damage equal to your ability modifier",Nick:"make the extra Light weapon attack as part of the Attack action",Push:"push a Large or smaller target 10 ft away",Sap:"the target has Disadvantage on its next attack",Slow:"the target is 10 ft slower",Topple:"the target makes a Constitution save or falls Prone",Vex:"gain Advantage on your next attack against that target"};
+const masteryChoices=()=>Object.keys(MASTERY).filter(w=>proficient(w)&&!(S.cls==="Barbarian"&&W[w][2].includes("r")));
+function features(d){
+  const m=d.m,slots="2 level 1 spell slots";
+  return ({
+  Artificer:["Tinker's Magic: you know the Mending cantrip",`While holding Tinker's Tools, use a Magic action to make a simple item within 5 ft that lasts until your next long rest, ${Math.max(1,m[3])} per long rest`,"Items you can make: ball bearings, basket, bedroll, bell, blanket, block and tackle, glass bottle, bucket, caltrops, candle, crowbar, flask, grappling hook, hunting trap, jug, lamp, manacles, net, oil, paper, parchment, pole, pouch, rope, sack, shovel, iron spikes, string, tinderbox, torch, vial","Cast spells while holding thieves', tinker's or artisan's tools; after a long rest you may swap one cantrip and your prepared spells",slots],
+  Barbarian:["Rage, 2 uses (1 back on a short rest): +2 damage with Strength, resist bludgeoning, piercing and slashing, Advantage on Strength checks and saves; no spells while raging","Unarmored Defense: 10 + Dexterity + Constitution"],
+  Bard:[`Bardic Inspiration: give an ally a d6, ${Math.max(1,m[5])} per long rest`,slots],
+  Cleric:[S.order==="Protector"?"Protector: Martial weapons and Heavy armor":S.order==="Thaumaturge"?"Thaumaturge: one extra cantrip; Wisdom bonus to Arcana and Religion":"Choose a Divine Order",slots],
+  Druid:["Druidic language; Speak with Animals is always prepared",S.order==="Warden"?"Warden: Martial weapons and Medium armor":S.order==="Magician"?"Magician: one extra cantrip; Wisdom bonus to Arcana and Nature":"Choose a Primal Order",slots],
+  Fighter:[`Fighting Style: ${S.style||"choose one"}`,"Second Wind, 2 uses (1 back on a short rest): Bonus Action, regain 1d10 + 1 hit points"],
+  Monk:["Martial Arts: unarmed and Monk weapons use Dexterity and at least a d6; Bonus Action unarmed strike","Unarmored Defense: 10 + Dexterity + Wisdom, with no armor or shield"],
+  Paladin:["Lay On Hands: 5 hit points of healing per long rest; spending all 5 can instead cure Poisoned",slots],
+  Ranger:["Favored Enemy: Hunter's Mark is always prepared, 2 free casts per long rest",slots],
+  Rogue:[`Expertise: ${S.expert.join(", ")||"choose 2 skills"}`,"Sneak Attack: +1d6 once per turn with a Finesse or Ranged weapon, with Advantage or an ally next to the target","Thieves' Cant, plus one extra language"],
+  Sorcerer:["Innate Sorcery, 2 per long rest: Bonus Action, for 1 minute +1 spell save DC and Advantage on Sorcerer spell attacks",slots],
+  Warlock:[`Eldritch Invocation: ${S.invocation||"choose one"}`,"Pact Magic: 1 level 1 spell slot, back on a short or long rest"],
+  Wizard:["Ritual Adept: cast Ritual spells from your spellbook without preparing them","Arcane Recovery: once per long rest, recover one level 1 slot on a short rest",slots]
+  }[S.cls]||[]).concat(S.mastery.map(w=>`Weapon Mastery, ${w} (${MASTERY[w]}): ${PROPERTY[MASTERY[w]]}`));
+}
+// countries of the Accord, with the larger communities if any (from the player-safe notes)
+const HOMES={Keldra:"goliath and gnome",Lunemere:"",Merrowen:"orc",Orsane:"tiefling and dragonborn","Rusk March":"orc",Tervosk:"dwarf and halfling",Valdren:"",Veycross:"tiefling and dragonborn"};
+// recommended starting spells: [cantrips, level 1 spells]
+const SUGGEST={
+Artificer:["Acid Splash, Prestidigitation","Cure Wounds, Grease"],
+Bard:["Dancing Lights, Vicious Mockery","Charm Person, Color Spray, Dissonant Whispers, Healing Word"],
+Cleric:["Guidance, Sacred Flame, Thaumaturgy","Bless, Cure Wounds, Guiding Bolt, Shield of Faith"],
+Druid:["Druidcraft, Produce Flame","Animal Friendship, Cure Wounds, Faerie Fire, Thunderwave"],
+Paladin:["","Heroism, Searing Smite"],
+Ranger:["","Cure Wounds, Ensnaring Strike"],
+Sorcerer:["Light, Prestidigitation, Shocking Grasp, Sorcerous Burst","Burning Hands, Detect Magic"],
+Warlock:["Eldritch Blast, Prestidigitation","Charm Person, Hex"],
+Wizard:["Light, Mage Hand, Ray of Frost","Detect Magic, Feather Fall, Mage Armor, Magic Missile, Sleep, Thunderwave"]
+};
+// plain explanations for players who are new to the game
+const CLASSINFO={
+Artificer:"An inventor who works magic through tools and handy gadgets. Good if you like tinkering and clever solutions.",
+Barbarian:"A furious warrior who shrugs off hits. Good if you like charging in and keeping rules simple.",
+Bard:"A performer whose magic inspires friends and fools enemies. Good if you like talking and helping.",
+Cleric:"A holy caster who heals, protects and strikes with divine power. Good if you like supporting the group.",
+Druid:"A nature caster who heals, controls the wild and later turns into animals. Good if you like animals and nature.",
+Fighter:"A trained expert with weapons and armor. Good if you want to be dependable in any fight.",
+Monk:"A quick martial artist who fights with fists and simple weapons. Good if you like speed and moving around.",
+Paladin:"An armored knight sworn to a cause, with some healing and holy magic. Good if you like protecting others.",
+Ranger:"A hunter and tracker who fights with bows or blades and a little nature magic. Good if you like exploring.",
+Rogue:"A sneaky specialist who strikes weak spots and picks locks. Good if you like stealth and tricks.",
+Sorcerer:"Born with magic that bursts out of you. Good if you want a few powerful spells without much study.",
+Warlock:"Gets magic from a deal with a mysterious patron. Good if you like a story hook and a reliable magic blast.",
+Wizard:"A scholar with a spellbook and the widest choice of spells. Good if you like planning and having an answer for everything."
+};
+const CHOICEINFO={
+Protector:"Front line. You can use martial weapons and wear heavy armor, so you are harder to hurt and hit harder with weapons.",
+Thaumaturge:"More magic and lore. You learn one extra cantrip (a spell you can cast any time) and know more about magic and religion.",
+Warden:"Front line. You can use martial weapons and wear medium armor, so you are better in a fight.",
+Magician:"More magic and lore. You learn one extra cantrip (a spell you can cast any time) and know more about magic and nature.",
+Archery:"+2 to hit with bows and other ranged weapons.",
+Defense:"+1 Armor Class while wearing armor, so you are hit less often.",
+"Great Weapon Fighting":"For two-handed melee weapons: damage dice that roll 1 or 2 count as 3.",
+"Two-Weapon Fighting":"For a weapon in each hand: your extra attack also adds your ability modifier to damage.",
+"Armor of Shadows":"Protect yourself with the Mage Armor spell whenever you like. Good if you want to be harder to hit.",
+"Eldritch Mind":"Better at keeping a spell going when you take damage.",
+"Pact of the Blade":"Summon a magic weapon and fight with it using Charisma. Good if you want to use a sword.",
+"Pact of the Chain":"Gain a magical familiar, a small companion that scouts and helps.",
+"Pact of the Tome":"Gain a magic book with extra cantrips and rituals. Good if you want more spells."
+};
+const INVOCATIONS=["Armor of Shadows","Eldritch Mind","Pact of the Blade","Pact of the Chain","Pact of the Tome"];
+const FEATINFO={
+"Magic Initiate (Cleric)":"Learn two Cleric cantrips and one level 1 Cleric spell you can cast once per long rest for free.",
+"Magic Initiate (Wizard)":"Learn two Wizard cantrips and one level 1 Wizard spell you can cast once per long rest for free.",
+Alert:"You react faster: a bonus to initiative (who goes first), and you can swap places in the turn order with a willing ally.",
+"Savage Attacker":"Once per turn when you hit with a weapon, roll its damage twice and use the better roll.",
+"Magic Initiate (Druid)":"Learn two Druid cantrips and one level 1 Druid spell you can cast once per long rest for free.",
+Skilled:"Gain three extra skills or tools of your choice.",
+Crafter:"Skilled with three kinds of craft tools, get a discount when buying, and make a small item after resting.",
+Musician:"Play three instruments, and inspire your friends with a song after resting.",
+Tough:"2 extra hit points at level 1, and more every level.",
+Healer:"Use a Healer's Kit to help a friend recover hit points.",
+Lucky:"A few luck points each day to improve your rolls or spoil an enemy's.",
+"Tavern Brawler":"Better at fist fights and improvised weapons, and you can shove enemies.",
+"Aberrant Dragonmark":"A wild magical mark: a few spells and a bonus on toughness rolls, with some risk.",
+"Mark of Making":"Better with crafting, plus mending and weapon magic.",
+"Mark of Sentinel":"Sharper senses, a shield spell, and you can take a hit meant for a friend.",
+"Mark of Hospitality":"Better at hosting and cooking, with helpful household magic.",
+"Mark of Healing":"Better at medicine, plus a healing spell.",
+"Mark of Warding":"Better with locks and clues, plus protective spells.",
+"Mark of Storm":"Better at sailing and balance, resist lightning, and call thunder.",
+"Mark of Detection":"Better at spotting clues, plus detection spells.",
+"Mark of Passage":"Move 5 ft faster, better at jumping and climbing, and a short teleport.",
+"Mark of Shadow":"Better at sneaking and performing, plus illusion magic.",
+"Mark of Scribing":"Better at history and writing, plus message and language magic.",
+"Mark of Finding":"Better at tracking, plus a spell to mark your prey.",
+"Mark of Handling":"Better with animals, plus spells to befriend and talk to them.",
+"Cult of the Dragon Initiate":"Frighten a creature, and gain inspiration when you do.",
+"Emerald Enclave Fledgling":"Talk with animals, and swap places with a friend you are helping.",
+"Harper Agent":"Learn thieves' secret code and an instrument, and help friends from farther away.",
+"Tyro of the Gauntlet":"Keep friends from being shoved around, and guard yourself while waiting to act.",
+"Lords' Alliance Agent":"Teamwork perks: inspire friends on great hits and punish enemies who hurt them.",
+"Purple Dragon Rook":"A leadership skill and a battle cry that inspires friends as a fight starts.",
+"Spellfire Spark":"Soften magic damage and learn a holy fire cantrip.",
+"Zhentarim Ruffian":"Hit harder when enemies try to slip away, and act sooner when inspired.",
+Survivor:"Harder to catch off guard or frighten.",
+"Sharp Eye":"Better at searching and studying, a few times per day.",
+"Gathered Whispers":"Spirits whisper to you: some magic and a bit of defense, with a risk.",
+"Mist Walker":"Travel through mists and make a short teleport, with a risk if you stay put too long.",
+"Echoing Soul":"Extra skills and a language from another life, with a risk.",
+"Aberrant Anatomy":"Hold your breath for a long time and sense nearby things, with a risk.",
+"Symbiotic Being":"A creature lives with you and helps on failed rolls, with a risk.",
+"Arcane Infiltrator":"A friendship cantrip and quick dodging.",
+"Arcane Eloquence":"A magic insult cantrip and a more persuasive tongue.",
+"Transmuted Anatomy":"Move 5 ft faster and have a tougher body.",
+"Arcane Undertaker":"A death-magic cantrip, history and medicine help, and inspiration for saving the dying.",
+"Arcane Overload":"A fire bolt cantrip and stronger blasting magic once a day.",
+"Familiar Friend":"A magical animal companion that is tougher than usual.",
+"Portal Jumper":"A short teleport and resistance to one unusual damage type.",
+"Arcane Artist":"An illusion cantrip, and illusions that inspire friends.",
+"Arcane Omens":"A guidance cantrip, and nudge a friend's failed roll.",
+"Arcane Safeguard":"A protective cantrip, and helping friends toughens them.",
+"Child of the Sun":"Resist being blinded, and a spell that outlines enemies in light.",
+"Shadowmoor Hexer":"A curse spell that also stings enemies who hit you.",
+"Tireless Reveler":"Gain inspiration when your friends use theirs.",
+"Arathi Heritage":"Warcraft setting, humans only. Harder to charm, and now and then you refuse to pass out.",
+"Child of the Sea":"Warcraft setting, humans only. Hold your breath longer and swim well.",
+"Will to Survive":"Warcraft setting, humans only. Push through being unable to act, at the cost of tiring yourself.",
+"Planar Pact feat":"A perk from a bargain with an otherworldly power. Choose it with your DM."
+};
+// feats a level 1 character can take
+const ORIGINS=["Alert","Crafter","Healer","Lucky","Magic Initiate (Cleric)","Magic Initiate (Druid)","Magic Initiate (Wizard)","Musician","Savage Attacker","Sharp Eye","Skilled","Survivor","Tavern Brawler","Tough","Cult of the Dragon Initiate","Emerald Enclave Fledgling","Harper Agent","Lords' Alliance Agent","Purple Dragon Rook","Spellfire Spark","Tyro of the Gauntlet","Zhentarim Ruffian","Arcane Artist","Arcane Eloquence","Arcane Infiltrator","Arcane Omens","Arcane Overload","Arcane Safeguard","Arcane Undertaker","Familiar Friend","Portal Jumper","Transmuted Anatomy","Arathi Heritage","Child of the Sea","Will to Survive","Child of the Sun","Shadowmoor Hexer","Tireless Reveler"];
+const DARKGIFTS=["Gathered Whispers","Mist Walker","Echoing Soul","Aberrant Anatomy","Symbiotic Being"];
+// general feats, for level 4 and later: name|what you need besides level 4|what it does
+const GENERAL=`Ability Score Improvement||+2 to one ability, or +1 to two. Can be taken again.
+Actor|Charisma 13|+1 Charisma; better disguises and you can mimic voices.
+Athlete|Strength or Dexterity 13|+1 Strength or Dexterity; climb well and get up and jump more easily.
+Charger|Strength or Dexterity 13|+1 Strength or Dexterity; rush farther and hit or shove harder after.
+Chef||+1 Constitution or Wisdom; cook food that heals or toughens friends.
+Crossbow Expert|Dexterity 13|+1 Dexterity; faster crossbows that work well up close.
+Crusher||+1 Strength or Constitution; blunt weapon hits can shove enemies.
+Defensive Duelist|Dexterity 13|+1 Dexterity; parry melee attacks while holding a nimble weapon.
+Dual Wielder|Strength or Dexterity 13|+1 Strength or Dexterity; better at fighting with two weapons.
+Durable||+1 Constitution; harder to kill and you can heal yourself quickly.
+Elemental Adept|Spellcasting|+1 mental ability; your chosen element gets past resistance.
+Fey Touched||+1 mental ability; learn a short teleport and one more spell.
+Grappler|Strength or Dexterity 13|+1 Strength or Dexterity; better at grabbing and holding enemies.
+Great Weapon Master|Strength 13|+1 Strength; heavy weapons hit harder.
+Heavily Armored|Medium armor training|+1 Strength or Constitution; wear heavy armor.
+Heavy Armor Master|Heavy armor training|+1 Strength or Constitution; heavy armor soaks some damage.
+Inspiring Leader|Wisdom or Charisma 13|+1 Wisdom or Charisma; a speech after resting toughens friends.
+Keen Mind|Intelligence 13|+1 Intelligence; better at a knowledge skill and quicker to study.
+Lightly Armored||+1 Strength or Dexterity; wear light armor and shields.
+Mage Slayer||+1 Strength or Dexterity; disrupt spellcasters and resist mind magic once.
+Martial Weapon Training||+1 Strength or Dexterity; use martial weapons.
+Medium Armor Master|Medium armor training|+1 Strength or Dexterity; medium armor protects more.
+Moderately Armored|Light armor training|+1 Strength or Dexterity; wear medium armor.
+Mounted Combatant||+1 ability; better at fighting from a mount and protecting it.
+Observant|Intelligence or Wisdom 13|+1 Intelligence or Wisdom; much better at noticing and searching.
+Piercer||+1 Strength or Dexterity; piercing weapons do more damage.
+Poisoner||+1 Dexterity or Intelligence; brew and use stronger poisons.
+Polearm Master|Strength or Dexterity 13|+1 Strength or Dexterity; extra strikes with long weapons.
+Resilient||+1 to an ability and get better at its saving throws.
+Ritual Caster|A mental ability of 13|+1 mental ability; cast some spells as slow free rituals.
+Sentinel|Strength or Dexterity 13|+1 Strength or Dexterity; stop enemies from getting past you.
+Shadow Touched||+1 mental ability; learn invisibility and one more spell.
+Sharpshooter|Dexterity 13|+1 Dexterity; ranged attacks work through cover and at long range.
+Shield Master|Shield training|+1 Strength; bash with your shield and block blasts.
+Skill Expert||+1 ability; a new skill and double skill in one.
+Skulker|Dexterity 13|+1 Dexterity; much sneakier, and sense nearby things.
+Slasher||+1 Strength or Dexterity; slashing hits slow enemies.
+Speedy|Dexterity or Constitution 13|+1 Dexterity or Constitution; move 10 ft faster.
+Spell Sniper|Spellcasting|+1 mental ability; aimed spells reach farther and ignore cover.
+Telekinetic||+1 mental ability; move things and shove with your mind.
+Telepathic||+1 mental ability; speak into minds and read thoughts once a day.
+War Caster|Spellcasting|+1 mental ability; keep spells going while fighting.
+Weapon Master||+1 Strength or Dexterity; use one weapon's special effect.
+Cold Caster||+1 mental ability; learn a frost spell that weakens defenses.
+Dragonscarred|Cult of the Dragon Initiate|+1 Constitution or Charisma; resist an element and frighten more.
+Enclave Magic|Emerald Enclave Fledgling|+1 mental ability; better with animals and see through their senses.
+Fairy Trickster||+1 Dexterity or Charisma; slip away easily and fluster foes.
+Genie Magic||+1 mental ability; cast an extra spell once a day.
+Harper Teamwork|Harper Agent|+1 Dexterity or Charisma; your help does even more.
+Lordly Resolve|Lords' Alliance Agent|+1 Strength or Charisma; rally friends to their feet.
+Mythal Touched||+1 mental ability; spells sometimes trigger random magic.
+Order's Resilience|Tyro of the Gauntlet|+1 ability; stand up quickly and hold firm near allies.
+Purple Dragon Commandant|Purple Dragon Rook or martial weapons|+1 Strength or Dexterity; toughen allies in battle.
+Spellfire Adept|Spellfire Spark or spellcasting|+1 mental ability; stronger radiant magic.
+Street Justice||+1 Strength or Dexterity; better at grabbing and tying up.
+Zhentarim Tactics|Zhentarim Ruffian|+1 Dexterity or Charisma; strike back when hit.
+Abjuration Adept|Spellcasting|+1 mental ability; more protective spells that toughen you.
+Conjuration Adept|Spellcasting|+1 mental ability; more summoning spells that are easier to hold.
+Divination Adept|Spellcasting|+1 mental ability; more foresight spells and nudge a roll.
+Elemental Familiar|Familiar Friend|+1 ability; your familiar gains an elemental attack.
+Enchantment Adept|Spellcasting|+1 mental ability; more mind spells, cast subtly.
+Evocation Adept|Spellcasting|+1 mental ability; more blasting spells with extra damage.
+Illusion Adept|Spellcasting|+1 mental ability; more illusion spells, cast subtly.
+Magic Connoisseur|Magic Initiate|+1 mental ability; more spells from your Magic Initiate list.
+Necromancy Adept|Spellcasting|+1 mental ability; more death magic that can heal you.
+Otherworldly Familiar|Familiar Friend|+1 ability; your familiar is tougher and passes through creatures.
+Soothing Familiar|Familiar Friend|+1 ability; your familiar improves nearby healing.
+Spell Resistant||+1 Dexterity or Constitution; resist a damage type and hostile magic.
+Spell Subterfuge|Spellcasting|+1 mental ability; slip into hiding while casting.
+Transmutation Adept|Spellcasting|+1 mental ability; more changing spells that speed you up.
+Warlike Familiar|Familiar Friend|+1 ability; your familiar helps defend allies.
+Clearcasting||+1 Intelligence; lucky spell hits give a free extra spell.
+Elusive Brawler|Dexterity and Wisdom 13|+1 Dexterity or Wisdom; dodge when you get hurt.
+Enveloping Mist|Dexterity and Wisdom 13|+1 Dexterity or Wisdom; your healing also protects.
+Fingers of Frost||+1 Intelligence; stronger cold magic.
+Fists of Fury|Dexterity and Wisdom 13|+1 Dexterity or Wisdom; harder, faster unarmed combos.
+Hot Streak||+1 Intelligence; fire magic that keeps burning.
+Inscription Adept|An art tool proficiency|+1 mental ability; secret writing and easier spell supplies.
+Stagger and Sway|Dexterity and Wisdom 13|+1 Dexterity or Wisdom; delay part of the damage you take.
+Bomber||+1 Dexterity; throw flasks farther and throw weapons better.
+Cloying Mists||+1 mental ability; a fog spell that slows enemies.
+Delicious Pain||+1 ability; briefly shrug off weapon damage.
+Light Bringer||+1 mental ability; make light and heal in sunlight.
+Putrefy||+1 ability; your death damage can poison.
+Rebuke||+1 ability; your holy damage can knock enemies down.
+Shifting Combatant|Weapon Mastery|+1 Strength or Dexterity; shove enemies into things and leap through them.
+Tactical Combatant|Strength or Dexterity 13|+1 Strength or Dexterity; hits toughen you.
+Treacherous Allure||+1 mental ability; charm people more effectively.`.split("\n").map(r=>r.split("|"));
+const featGuide=()=>`<details><summary>Level 1 (origin) feats (${ORIGINS.length})</summary>${guide(ORIGINS,FEATINFO)}</details>
+<details><summary>General feats for later, at level 4 (${GENERAL.length})</summary><p class="mute">You cannot pick these yet. They are here so you can plan ahead.</p><ul>${GENERAL.map(([n,need,does])=>`<li><b>${esc(n)}:</b> ${esc(does)}${need?` <span class="mute">Needs: ${esc(need)}.</span>`:""}</li>`).join("")}</ul></details>`;
+const ABILITYINFO={Strength:"hitting hard, lifting, climbing",Dexterity:"aim, reflexes, sneaking, dodging",Constitution:"toughness and hit points",Intelligence:"memory, reasoning, Wizard and Artificer magic",Wisdom:"awareness, instinct, Cleric and Druid magic",Charisma:"charm, confidence, Bard, Sorcerer and Warlock magic"};
+const SKILLINFO={
+Acrobatics:"Keep your balance and tumble, like crossing a narrow ledge.",
+"Animal Handling":"Calm or steer animals, like settling a scared horse.",
+Arcana:"Know about magic, like recognizing a spell, rune or magic item.",
+Athletics:"Climb, jump, swim and wrestle.",
+Deception:"Lie or bluff and be believed.",
+History:"Remember the past, like who built a ruin or what a crest means.",
+Insight:"Read people, like telling whether someone is lying.",
+Intimidation:"Scare or pressure someone into doing what you want.",
+Investigation:"Work out clues, like finding a hidden catch or solving a puzzle.",
+Medicine:"Tell what is wrong with someone, or keep a dying friend alive.",
+Nature:"Know plants, animals and weather, like which berries are poison.",
+Perception:"Notice things, like an ambush or a distant sound.",
+Performance:"Entertain a crowd with music, dance or stories.",
+Persuasion:"Win people over honestly, like asking for help or a better price.",
+Religion:"Know gods, rituals and holy symbols.",
+"Sleight of Hand":"Quick fingers, like picking a pocket or hiding an object.",
+Stealth:"Sneak and hide without being seen or heard.",
+Survival:"Track creatures, find food and keep from getting lost."
+};
+const SPECIESINFO={Dragonborn:"Dragon-like people who can breathe fire, cold or other energy.",Dwarf:"Sturdy and hard to poison. They see well in the dark and have extra hit points.",Elf:"Graceful and alert, with a little magic of their own.",Gnome:"Small, clever people who are good at resisting effects on the mind.",Goliath:"Very tall and strong, with a special power from giant ancestors. They move faster than most.",Halfling:"Small, brave and unusually lucky.",Human:"Flexible: an extra skill and an extra feat (special perk).",Orc:"Tough and fierce. They can rush forward and are hard to knock out.",Tiefling:"People with a fiendish bloodline, giving them a resistance and some magic."};
+const BGINFO={Acolyte:"You served in a temple or holy order.",Criminal:"You got by on the wrong side of the law.",Sage:"You spent years studying books and lore.",Soldier:"You trained and served as a fighter.",Custom:"Something else, from a book you own or agreed with your DM."};
+const SPELLINFO={"Acid Splash":"splash acid on enemies in a small area","Prestidigitation":"small tricks: light a candle, clean or warm something","Dancing Lights":"floating lights you can move around","Vicious Mockery":"a magic insult that hurts and throws off the target's aim","Guidance":"help someone succeed at a skill, adding 1d4","Sacred Flame":"holy fire that falls on an enemy","Thaumaturgy":"small wonders, like a booming voice or flickering flames","Druidcraft":"small nature magic, like making a flower bloom or sensing the weather","Produce Flame":"a flame in your hand for light, or to throw","Light":"make an object glow like a lamp","Shocking Grasp":"zap someone you touch so you can get away","Sorcerous Burst":"a burst of energy of a type you choose","Eldritch Blast":"a beam of force, the Warlock's signature attack","Mage Hand":"a floating ghostly hand that moves small things","Ray of Frost":"a cold beam that hurts and slows",
+"Cure Wounds":"heal someone you touch","Grease":"a slippery patch that can make creatures fall","Charm Person":"make a person see you as friendly","Color Spray":"a flash of color that can blind","Dissonant Whispers":"a horrible sound that hurts and drives the target away","Healing Word":"a quick heal from a distance","Bless":"allies add 1d4 to attacks and saving throws","Guiding Bolt":"a bolt of light; the next attack on that target is easier","Shield of Faith":"+2 Armor Class to someone","Animal Friendship":"calm an animal and make it friendly","Faerie Fire":"outline enemies in light so they are easier to hit","Thunderwave":"a boom that hurts and pushes creatures back","Heroism":"an ally can't be frightened and gains temporary hit points","Searing Smite":"your weapon hit sets the target burning","Ensnaring Strike":"vines grab a creature you hit","Burning Hands":"a fan of flames in front of you","Detect Magic":"sense magic nearby","Hex":"curse a target so your hits do extra damage","Feather Fall":"slow a fall so no one gets hurt","Mage Armor":"better Armor Class while wearing no armor","Magic Missile":"darts of force that never miss","Sleep":"make creatures drowsy and possibly fall asleep"};
+const TERMS={"Hit points":"how much damage you can take before falling","Armor Class":"how hard you are to hit; enemies must roll this or higher","Initiative":"added to your roll for who goes first in a fight","Speed":"feet you can move in one turn","Proficiency":"bonus added to things you are trained in","Passive Perception":"how much you notice without trying","Saving throws":"rolls to resist danger, like dodging a blast","Attack to hit":"added to a 20-sided die when you attack","Damage":"the dice you roll when you hit","Spell save DC":"what enemies must roll to resist your spells","Spell attack":"added to your roll when a spell needs to hit","Cantrip":"a small spell you can cast as often as you like","Spell slot":"fuel for stronger spells; each casting uses one"};
+const LANGUAGES="Common Sign Language, Draconic (dragons, dragonborn), Dwarvish, Elvish, Giant, Gnomish, Goblin, Halfling, Orc";
+const GEARINFO={Shield:"+2 Armor Class, held in one hand","Arrows x20":"ammunition for bows","Bolts x20":"ammunition for crossbows",Quiver:"holds arrows","Burglar's Pack":"supplies for sneaking in: light, rope-style gear and food","Dungeoneer's Pack":"supplies for exploring underground","Entertainer's Pack":"supplies for performing","Explorer's Pack":"supplies for travel and camping","Priest's Pack":"supplies for holy work and travel","Scholar's Pack":"supplies for study","Healer's Kit":"keep a dying friend from slipping away","Thieves' Tools":"pick locks and disarm traps",Rope:"for climbing and tying",Crowbar:"pry things open","Potion of Healing":"drink to get some hit points back"};
+function itemInfo(n){
+  if(ARMOR[n]){const [base,cap]=ARMOR[n];return `Armor. Armor Class ${base}${cap===9?" + Dexterity":cap?" + Dexterity (up to 2)":""}`}
+  if(W[n]){const [dmg,martial,f]=W[n];return [`${dmg} damage`,martial?"martial":"simple",f.includes("r")?"shoots from range":"",f.includes("f")?"can use Dexterity":"",f.includes("l")?"light":""].filter(Boolean).join(", ")}
+  return GEARINFO[n]||"";
+}
+// every cantrip and level 1 spell each class can choose: [cantrips, level 1]
+const SPELLS={
+Artificer:["Acid Splash;Dancing Lights;Elementalism;Fire Bolt;Guidance;Light;Mage Hand;Message;Poison Spray;Prestidigitation;Ray of Frost;Resistance;Shocking Grasp;Spare the Dying;Thorn Whip;Thunderclap;True Strike","Alarm;Cure Wounds;Detect Magic;Disguise Self;Expeditious Retreat;Faerie Fire;False Life;Feather Fall;Grease;Identify;Jump;Longstrider;Purify Food and Drink;Quick Clothier;Sanctuary"],
+Bard:["Blade Ward;Dancing Lights;Friends;Light;Mage Hand;Mending;Message;Minor Illusion;Prestidigitation;Starry Wisp;Thunderclap;True Strike;Vicious Mockery","Animal Friendship;Bane;Charm Person;Color Spray;Command;Comprehend Languages;Cure Wounds;Detect Magic;Disguise Self;Dissonant Whispers;Faerie Fire;Feather Fall;Healing Word;Heroism;Identify;Illusory Script;Insidious Rhythm;Longstrider;Quick Clothier;Silent Image;Sleep;Speak with Animals;Tasha's Hideous Laughter;Thunderwave;Unseen Servant;Wardaway"],
+Cleric:["Guidance;Light;Mending;Resistance;Sacred Flame;Spare the Dying;Thaumaturgy;Toll the Dead;Word of Radiance","Bane;Bless;Command;Create or Destroy Water;Cure Wounds;Detect Evil and Good;Detect Magic;Detect Poison and Disease;Guiding Bolt;Healing Word;Inflict Wounds;Protection from Evil and Good;Purify Food and Drink;Sanctuary;Shadow Word: Pain;Shield of Faith;Wardaway"],
+Druid:["Druidcraft;Elementalism;Guidance;Mending;Message;Poison Spray;Produce Flame;Resistance;Shillelagh;Spare the Dying;Starry Wisp;Thorn Whip;Thunderclap;Wrath","Animal Friendship;Buzzing Bee;Charm Person;Create or Destroy Water;Cure Wounds;Detect Magic;Detect Poison and Disease;Entangle;Faerie Fire;Fog Cloud;Goodberry;Healing Word;Ice Knife;Jump;Longstrider;Moonfire;Protection from Evil and Good;Purify Food and Drink;Speak with Animals;Thunderwave"],
+Paladin:["","Bless;Chains of Ice;Command;Compelled Duel;Cure Wounds;Death Grip;Detect Evil and Good;Detect Magic;Detect Poison and Disease;Divine Favor;Divine Smite;Heroism;Protection from Evil and Good;Purify Food and Drink;Rune Strike;Scourge Strike;Searing Smite;Shield of Faith;Thunderous Smite;Wardaway;Wrathful Smite"],
+Ranger:["","Alarm;Animal Friendship;Buzzing Bee;Consume Soul;Cure Wounds;Detect Magic;Detect Poison and Disease;Ensnaring Strike;Entangle;Fel Rush;Fog Cloud;Freezing Trap;Goodberry;Hail of Thorns;Hunter's Mark;Infernal Strike;Jump;Longstrider;Speak with Animals;Throw Glaive"],
+Sorcerer:["Acid Splash;Blade Ward;Chill Touch;Dancing Lights;Elementalism;Fire Bolt;Friends;Light;Mage Hand;Mending;Message;Mind Sliver;Minor Illusion;Poison Spray;Prestidigitation;Ray of Frost;Shocking Grasp;Sorcerous Burst;Thunderclap;True Strike","Azure Strike;Burning Hands;Buzzing Bee;Charm Person;Chromatic Orb;Color Spray;Comprehend Languages;Detect Magic;Disguise Self;Ebon Might;Expeditious Retreat;False Life;Feather Fall;Fog Cloud;Grease;Ice Knife;Jump;Living Flame;Mage Armor;Magic Missile;Ray of Sickness;Shield;Silent Image;Sleep;Spellfire Flare;Thunderwave;Witch Bolt"],
+Warlock:["Blade Ward;Chill Touch;Eldritch Blast;Friends;Mage Hand;Mind Sliver;Minor Illusion;Poison Spray;Prestidigitation;Thunderclap;Toll the Dead;True Strike","Armor of Agathys;Arms of Hadar;Bane;Charm Person;Comprehend Languages;Detect Magic;Entropic Embrace;Expeditious Retreat;Hellish Rebuke;Hex;Illusory Script;Protection from Evil and Good;Speak with Animals;Tasha's Hideous Laughter;Unseen Servant;Witch Bolt"],
+Wizard:["Acid Splash;Arcane Pulse;Blade Ward;Chill Touch;Dancing Lights;Elementalism;Fire Bolt;Friends;Light;Mage Hand;Mending;Message;Mind Sliver;Minor Illusion;Poison Spray;Prestidigitation;Ray of Frost;Shocking Grasp;Thunderclap;Toll the Dead;True Strike","Alarm;Burning Hands;Buzzing Bee;Charm Person;Chromatic Orb;Color Spray;Comprehend Languages;Detect Magic;Disguise Self;Expeditious Retreat;False Life;Feather Fall;Feign Interest;Find Familiar;Fog Cloud;Frost Nova;Grease;Ice Knife;Identify;Illusory Script;Jump;Longstrider;Mage Armor;Magic Missile;Protection from Evil and Good;Quick Clothier;Ray of Sickness;Shield;Silent Image;Sleep;Spellfire Flare;Tasha's Hideous Laughter;Tenser's Floating Disk;Thunderwave;Unseen Servant;Wardaway;Witch Bolt"]
+};
+Object.assign(SPELLINFO,{"Alarm":"warns you when something enters an area","Armor of Agathys":"icy armor: extra hit points, and hurts melee attackers","Arms of Hadar":"dark tendrils hurt everyone close to you","Bane":"up to three enemies subtract 1d4 from attacks and saves","Blade Ward":"enemies subtract 1d4 when attacking you","Chill Touch":"a deathly touch that stops the target healing","Chromatic Orb":"throw a ball of energy of a type you pick","Command":"give a one-word order the target may have to obey","Compelled Duel":"force a foe to focus on you","Comprehend Languages":"understand any language you hear or read","Create or Destroy Water":"make water, or make it vanish","Detect Evil and Good":"sense unnatural creatures nearby","Detect Poison and Disease":"sense poison and sickness nearby","Disguise Self":"look like someone else","Divine Favor":"your weapon hits do extra holy damage","Divine Smite":"burst of holy damage when you hit in melee","Elementalism":"small harmless tricks with air, earth, fire or water","Entangle":"plants grab creatures and hold them","Expeditious Retreat":"move much faster for a while","False Life":"gain some temporary hit points","Find Familiar":"summon a small spirit animal helper","Fire Bolt":"throw a bolt of fire","Fog Cloud":"make a thick cloud that blocks sight","Friends":"briefly charm someone; they know it afterwards","Goodberry":"make magic berries that heal a little","Hail of Thorns":"your ranged hit bursts into thorns","Hellish Rebuke":"burn a creature that just hurt you","Hunter's Mark":"mark prey so your hits do extra damage","Identify":"learn what a magic item does","Illusory Script":"hidden writing only chosen readers understand","Inflict Wounds":"a harmful touch of death magic","Jump":"let someone make huge leaps","Longstrider":"someone moves 10 ft faster for an hour","Mending":"fix a small break or tear","Message":"whisper to someone far away","Mind Sliver":"a mental jab that weakens the target's next save","Minor Illusion":"make a small fake sound or image","Poison Spray":"spray poison at a creature","Protection from Evil and Good":"ward someone against unnatural creatures","Purify Food and Drink":"make spoiled or poisoned food safe","Ray of Sickness":"a sickly ray that can poison","Resistance":"reduce one kind of damage to a friend by 1d4","Sanctuary":"enemies find it hard to attack the protected one","Shield":"quick magic barrier: +5 Armor Class for a moment","Shillelagh":"turn your club or staff into a magic weapon","Silent Image":"make a larger silent illusion","Sleep":"creatures in an area may fall asleep","Spare the Dying":"keep a dying friend alive","Speak with Animals":"talk with animals","Starry Wisp":"throw a speck of starlight that makes the target glow","Tasha's Hideous Laughter":"the target falls down laughing","Tenser's Floating Disk":"a floating disk that carries heavy loads","Thorn Whip":"a vine lash that pulls a creature closer","Thunderclap":"a boom that hurts everyone right next to you","Thunderous Smite":"your hit booms and can shove the target","Toll the Dead":"a deathly bell, worse for the already hurt","True Strike":"attack with a weapon using your magic ability","Unseen Servant":"an invisible helper for simple chores","Witch Bolt":"lightning that keeps hurting while you concentrate","Word of Radiance":"a burst of holy light around you","Wrathful Smite":"your hit can frighten the target",
+"Insidious Rhythm":"a catchy tune that distracts an enemy","Buzzing Bee":"a noisy bee pesters a foe and breaks its focus","Quick Clothier":"change how clothing looks for a day","Feign Interest":"look attentive while you daydream","Spellfire Flare":"a radiant shot that ignores cover","Wardaway":"a daze that slows an enemy and limits its turn","Ice Knife":"an icy shard that bursts around the target","Sorcerous Burst":"energy shot of a type you pick that can chain extra dice",
+"Arcane Pulse":"a force burst that hurts and slows nearby foes","Azure Strike":"hit up to two foes and slow them","Chains of Ice":"icy chains that hurt and slow","Consume Soul":"drain a foe to gain temporary hit points","Death Grip":"yank a foe toward you","Ebon Might":"nearby allies hit harder","Entropic Embrace":"shadow cloak: harder to lose focus, extra damage","Fel Rush":"dash forward, burning those you pass","Freezing Trap":"a hidden frost trap that holds a creature","Frost Nova":"ring of frost that hurts and holds nearby foes","Infernal Strike":"leap in and scorch nearby foes","Living Flame":"heal a friend or burn a foe","Moonfire":"a moonbeam that burns now and again next turn","Rune Strike":"extra deathly damage after a melee hit","Scourge Strike":"extra deathly damage and poison after a melee hit","Shadow Word: Pain":"a curse of lingering mental pain","Throw Glaive":"a thrown blade that bounces to another foe","Wrath":"a ball of lightning that hurts and slows"});
+const WARCRAFT=["Arcane Pulse","Azure Strike","Chains of Ice","Consume Soul","Death Grip","Ebon Might","Entropic Embrace","Fel Rush","Freezing Trap","Frost Nova","Infernal Strike","Living Flame","Moonfire","Rune Strike","Scourge Strike","Shadow Word: Pain","Throw Glaive","Wrath"];
+// this campaign does not use the Warcraft book: take its spells and feats out of every list
+const NOT_USED=[...WARCRAFT,"Arathi Heritage","Child of the Sea","Will to Survive","Clearcasting","Elusive Brawler","Enveloping Mist","Fingers of Frost","Fists of Fury","Hot Streak","Inscription Adept","Stagger and Sway"];
+const used=n=>!NOT_USED.includes(n);
+for(const c in SPELLS)SPELLS[c]=SPELLS[c].map(s=>s.split(";").filter(used).join(";"));
+ORIGINS.splice(0,ORIGINS.length,...ORIGINS.filter(used));
+GENERAL.splice(0,GENERAL.length,...GENERAL.filter(g=>used(g[0])));
+NOT_USED.forEach(n=>{delete SPELLINFO[n];delete FEATINFO[n]});
+const names=str=>(str||"").split(",").map(x=>x.trim()).filter(Boolean);
+const spellMax=i=>{const sp=C[S.cls]?.sp;if(!sp)return 0;return i?(S.cls==="Wizard"?6:sp[1]):sp[0]+(sp[0]&&(S.order==="Thaumaturge"||S.order==="Magician")?1:0)};
+const recommended=i=>names(SUGGEST[S.cls]?.[i]);
+function spellPicker(key,i,title){
+  const max=spellMax(i),rec=recommended(i),chosen=S[key],other=names(i?S.spells:S.cantrips).length,all=SPELLS[S.cls][i].split(";");
+  const order=n=>rec.includes(n)?0:WARCRAFT.includes(n)?2:1;
+  return `<h3>${title}: pick ${max} (${chosen.length+other} picked)</h3>`+[...all].sort((a,b)=>order(a)-order(b)).map(n=>`<div class="${rec.includes(n)?"rec2 spell":"spell"}">${checks(key,[n],chosen,max-other).replace(` ${esc(n)}`,` ${rec.includes(n)?"★ ":""}${esc(n)}${WARCRAFT.includes(n)?' <span class="mute">(Warcraft)</span>':""}`)}<div class="mute note">${esc(SPELLINFO[n]||"")}</div></div>`).join("");
+}
+const pickedSpells=()=>[...S.pickC,...names(S.cantrips),...S.pickS,...names(S.spells)];
+const guide=(names,info,cur)=>`<ul>${names.filter(n=>info[n]).map(n=>`<li>${n===cur?"<b>":""}<b>${esc(n)}:</b> ${esc(info[n])}${n===cur?" (your pick)</b>":""}</li>`).join("")}</ul>`;
+// abilities to favor: [most important, also helpful, advice]
+const BEST={
+Artificer:[[3],[2],"Intelligence powers your magic. Constitution keeps you alive."],
+Barbarian:[[0],[2],"Strength is how you hit. Constitution is how you survive."],
+Bard:[[5],[1],"Charisma powers your magic. Dexterity helps you avoid hits."],
+Cleric:[[4],[2],"Wisdom powers your magic. Constitution keeps you alive."],
+Druid:[[4],[2],"Wisdom powers your magic. Constitution keeps you alive."],
+Fighter:[[0,1],[2],"Pick Strength for big melee weapons or Dexterity for bows and light blades. You don't need both. Then Constitution."],
+Monk:[[1,4],[2],"Dexterity is how you hit and dodge. Wisdom also protects you. Then Constitution."],
+Paladin:[[0,5],[2],"Strength is how you hit. Charisma powers your magic. Then Constitution."],
+Ranger:[[1,4],[2],"Dexterity is how you shoot and dodge. Wisdom powers your magic. Then Constitution."],
+Rogue:[[1],[2],"Dexterity is how you hit, sneak and dodge. Constitution keeps you alive."],
+Sorcerer:[[5],[2],"Charisma powers your magic. Constitution keeps you alive."],
+Warlock:[[5],[2],"Charisma powers your magic. Constitution keeps you alive."],
+Wizard:[[3],[2],"Intelligence powers your magic. Constitution keeps you alive."]
+};
+const rank=i=>BEST[S.cls]?.[0].includes(i)?2:BEST[S.cls]?.[1].includes(i)?1:0;
+const star=([i,name])=>[i,["","☆ ","★ "][rank(+i)]+name];
+const SPECIES=list("Dragonborn,Dwarf,Elf,Gnome,Goliath,Halfling,Human,Orc,Tiefling");
+// species choices: [label, {option: what it gives}]
+const LIN={
+Dragonborn:["Draconic ancestry",{Black:"acid",Blue:"lightning",Brass:"fire",Bronze:"lightning",Copper:"acid",Gold:"fire",Green:"poison",Red:"fire",Silver:"cold",White:"cold"}],
+Elf:["Elven lineage",{Drow:"Darkvision 120 ft; Dancing Lights cantrip","High Elf":"Prestidigitation cantrip (you may swap it for another Wizard cantrip after a long rest)","Wood Elf":"Speed 35 ft; Druidcraft cantrip"}],
+Gnome:["Gnomish lineage",{"Forest Gnome":"Minor Illusion cantrip; Speak with Animals twice per long rest","Rock Gnome":"Mending and Prestidigitation cantrips; can build tiny clockwork devices"}],
+Goliath:["Giant ancestry (2 uses per long rest)",{"Cloud's Jaunt":"Bonus Action: teleport up to 30 ft","Fire's Burn":"On a hit: +1d10 fire damage","Frost's Chill":"On a hit: +1d6 cold damage and the target is 10 ft slower","Hill's Tumble":"On a hit: knock a Large or smaller target Prone","Stone's Endurance":"Reaction when damaged: reduce it by 1d12 + Constitution modifier","Storm's Thunder":"Reaction when damaged by a creature within 60 ft: 1d8 thunder damage to it"}],
+Tiefling:["Fiendish legacy",{Abyssal:"Poison resistance; Poison Spray cantrip",Chthonic:"Necrotic resistance; Chill Touch cantrip",Infernal:"Fire resistance; Fire Bolt cantrip"}]
+};
+const SIZE={Dragonborn:"Medium",Dwarf:"Medium",Elf:"Medium",Gnome:"Small",Goliath:"Medium",Halfling:"Small",Orc:"Medium"};
+const picksSize=()=>["Human","Tiefling"].includes(S.species);
+const picksCast=()=>["Elf","Gnome","Tiefling"].includes(S.species);
+function traits(d){
+  const s=S.species,l=S.lineage,gives=LIN[s]?.[1][l],t=[];
+  if(!s)return t;
+  t.push(`Size: ${SIZE[s]||S.size||"choose one"}`);
+  const dv=["Dwarf","Orc"].includes(s)||l==="Drow"?120:["Dragonborn","Elf","Gnome","Tiefling"].includes(s)?60:0;
+  if(dv)t.push(`Darkvision ${dv} ft`);
+  if(s==="Dragonborn"){
+    if(gives)t.push(`Resistance to ${gives} damage`,`Breath Weapon, 2 per long rest: replaces one attack; 15 ft cone or 30 ft line; Dexterity save DC ${10+d.m[2]}; 1d10 ${gives} damage, half on a success`);
+  }
+  if(s==="Dwarf")t.push("Resistance to poison damage; advantage on saves against being Poisoned","Dwarven Toughness: +1 hit point per level (included)","Stonecunning, 2 per long rest: Bonus Action, Tremorsense 60 ft for 10 minutes while touching stone");
+  if(s==="Elf")t.push("Advantage on saves against being Charmed",`Keen Senses: ${S.spSkill||"choose a skill"}`,"A 4 hour trance counts as a long rest");
+  if(s==="Gnome")t.push("Advantage on Intelligence, Wisdom and Charisma saves");
+  if(s==="Goliath")t.push("Advantage on checks to end Grappled; carry as one size larger");
+  if(s==="Halfling")t.push("Advantage on saves against being Frightened","Move through the space of larger creatures","Luck: reroll a 1 on a d20 test","Can hide behind creatures larger than you");
+  if(s==="Human")t.push("Heroic Inspiration after every long rest",`Bonus skill: ${S.spSkill||"choose one"}`,`Bonus origin feat: ${l||"choose one"}`);
+  if(s==="Orc")t.push("Adrenaline Rush, 2 per short or long rest: Dash as a Bonus Action and gain 2 temporary hit points","Relentless Endurance, once per long rest: drop to 1 hit point instead of 0");
+  if(s==="Tiefling")t.push("Thaumaturgy cantrip");
+  if(gives&&s!=="Dragonborn")t.push(`${l}: ${gives}`);
+  if(picksCast()){const a=S.castAb;t.push(a===""?"Choose the ability for your species spells":`Species spells use ${AB[a]}: save DC ${10+d.m[a]}, spell attack ${sign(2+d.m[a])}`)}
+  return t;
+}
+const bullets=t=>t.length?`<ul>${t.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";
+// armor: [base, max Dex bonus, price]
+const ARMOR={"Padded Armor":[11,9,5],"Leather Armor":[11,9,10],"Studded Leather Armor":[12,9,45],"Hide Armor":[12,2,10],"Chain Shirt":[13,2,50],"Scale Mail":[14,2,50],"Breastplate":[14,2,400],"Half Plate Armor":[15,2,750],"Ring Mail":[14,0,30],"Chain Mail":[16,0,75],"Splint Armor":[17,0,200],"Plate Armor":[18,0,1500]};
+// weapon: [damage, martial, flags f=finesse l=light r=ranged, price]
+const W={Club:["1d4",0,"l",.1],Dagger:["1d4",0,"fl",2],Handaxe:["1d6",0,"l",5],Javelin:["1d6",0,"",.5],Mace:["1d6",0,"",5],Quarterstaff:["1d6",0,"",.2],Sickle:["1d4",0,"l",1],Spear:["1d6",0,"",1],"Light Crossbow":["1d8",0,"r",25],Shortbow:["1d6",0,"r",25],Battleaxe:["1d8",1,"",10],Flail:["1d8",1,"",10],Glaive:["1d10",1,"",20],Greataxe:["1d12",1,"",30],Greatsword:["2d6",1,"",50],Longsword:["1d8",1,"",15],Rapier:["1d8",1,"f",25],Scimitar:["1d6",1,"fl",25],Shortsword:["1d6",1,"fl",10],Warhammer:["1d8",1,"",15],Greatclub:["1d8",0,"",.2],"Light Hammer":["1d4",0,"l",2],"Hand Crossbow":["1d6",1,"rl",75],"Heavy Crossbow":["1d10",1,"r",50],Longbow:["1d8",1,"r",50]};
+const GEAR={Shield:10,"Arrows x20":1,"Bolts x20":1,Quiver:1,"Burglar's Pack":16,"Dungeoneer's Pack":12,"Entertainer's Pack":40,"Explorer's Pack":10,"Priest's Pack":33,"Scholar's Pack":40,"Healer's Kit":5,"Thieves' Tools":25,"Rope":1,"Crowbar":2,"Potion of Healing":50};
+const price=n=>ARMOR[n]?ARMOR[n][2]:W[n]?W[n][3]:GEAR[n];
+
+const fresh=()=>({step:0,name:"",player:"",story:"",cls:"",order:"",style:"",kit:0,bg:"",bgFeat:"",cbg:{name:"",ab:[],sk:[],tool:"",feat:"",kit:"",gp:0},species:"",lineage:"",size:"",castAb:"",home:"",lang:"",rolls:["","","","","",""],dice:[],slot:["","","","","",""],boost:"21",b2:"",b1:"",skills:[],spSkill:"",expert:[],mastery:[],invocation:"",artisan:"",pickC:[],pickS:[],cantrips:"",spells:"",bought:{},bgGold:false});
+let S=fresh();
+try{Object.assign(S,JSON.parse(localStorage.getItem("eightfold-builder"))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem("eightfold-builder",JSON.stringify(S))}catch(e){}};
+
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const mod=v=>Math.floor((v-10)/2), sign=n=>n>=0?"+"+n:String(n);
+const bg=()=>S.bg==="Custom"?S.cbg:BG[S.bg]&&{...BG[S.bg],feat:FEATPICK.includes(S.bg)&&S.bgFeat||BG[S.bg].feat};
+const bgSkills=()=>(bg()?.sk||[]).filter(Boolean);
+
+function boosts(){
+  const b=bg(),out=[0,0,0,0,0,0]; if(!b)return out;
+  const ok=b.ab.filter(x=>x!=="").map(Number);
+  if(S.boost==="111")ok.forEach(i=>out[i]=1);
+  else{ if(S.b2!==""&&ok.includes(+S.b2))out[+S.b2]=2; if(S.b1!==""&&S.b1!==S.b2&&ok.includes(+S.b1))out[+S.b1]=1; }
+  return out;
+}
+function scores(){
+  const b=boosts();
+  return AB.map((_,i)=>{const r=S.slot[i]===""?NaN:parseInt(S.rolls[+S.slot[i]],10);return Number.isFinite(r)?Math.min(20,r+b[i]):null});
+}
+function inventory(){
+  const inv={}, add=str=>(str||"").split(",").map(x=>x.trim()).filter(Boolean).forEach(x=>{
+    const m=x.match(/^(.*) x(\d+)$/);let n=x,q=1;
+    if(m&&m[1]!=="Arrows"&&m[1]!=="Bolts"){n=m[1];q=+m[2]}
+    inv[n]=(inv[n]||0)+q});
+  let gold=0;
+  const c=C[S.cls]; if(c){const k=c.kit[S.kit]||c.kit[0];add(k[0]);gold+=k[1]}
+  const b=bg(); if(b){ if(S.bgGold)gold+=50; else{add(b.kit);gold+=Number(b.gp)||0} }
+  let spent=0;
+  for(const [n,q] of Object.entries(S.bought))if(q>0&&price(n)!=null){inv[n]=(inv[n]||0)+q;spent+=price(n)*q}
+  return {inv,gold:Math.round((gold-spent)*100)/100};
+}
+function proficient(w){
+  const c=C[S.cls]; if(!c)return false; const [,martial,f]=W[w];
+  if(!martial)return true;
+  if(S.cls==="Monk")return f.includes("l");
+  if(S.cls==="Rogue")return /[fl]/.test(f);
+  return c.wp.includes("Martial")||S.order==="Protector"||S.order==="Warden";
+}
+function derive(){
+  const sc=scores(), m=sc.map(v=>v==null?0:mod(v)), c=C[S.cls], {inv,gold}=inventory();
+  const armorProf=c?[c.ar,S.order==="Protector"?"Heavy":"",S.order==="Warden"?"Medium":""].filter(Boolean).join(", "):"";
+  const kind=n=>["Padded Armor","Leather Armor","Studded Leather Armor"].includes(n)?"Light":["Ring Mail","Chain Mail","Splint Armor","Plate Armor"].includes(n)?"Heavy":"Medium";
+  const shield=inv.Shield&&armorProf.includes("Shield")?2:0;
+  let ac=10+m[1],worn="No armor";
+  if(S.cls==="Barbarian")ac=10+m[1]+m[2];
+  if(S.cls==="Monk"&&!inv.Shield)ac=10+m[1]+m[4];
+  ac+=shield;
+  for(const n of Object.keys(inv))if(ARMOR[n]&&armorProf.includes(kind(n))){
+    const [base,cap]=ARMOR[n], v=base+Math.min(m[1],cap)+shield+(S.style==="Defense"&&S.cls==="Fighter"?1:0);
+    if(v>ac||worn==="No armor"&&v>=ac){ac=v;worn=n}
+  }
+  if(shield)worn+=" + Shield";
+  let speed=S.species==="Goliath"||S.lineage==="Wood Elf"?35:30;
+  const heavyReq={"Chain Mail":13,"Splint Armor":15,"Plate Armor":15}[worn.replace(" + Shield","")];
+  if(heavyReq&&(sc[0]||0)<heavyReq)speed-=10;
+  const feats=[bg()?.feat,S.species==="Human"?S.lineage:""].filter(Boolean);
+  if(feats.includes("Mark of Passage"))speed+=5;
+  if(feats.includes("Transmuted Anatomy"))speed+=5;
+  const prof=new Set([...bgSkills(),...S.skills,S.spSkill].filter(Boolean));
+  const skill=n=>m[SKILLS[n]]+(prof.has(n)?(S.expert.includes(n)?4:2):0)
+    +((S.order==="Thaumaturge"&&["Arcana","Religion"].includes(n))||(S.order==="Magician"&&["Arcana","Nature"].includes(n))?Math.max(1,m[4]):0);
+  const hp=c?c.hd+m[2]+(S.species==="Dwarf"?1:0)+(feats.includes("Tough")?2:0):null;
+  const attacks=Object.keys(inv).filter(n=>W[n]).map(n=>{
+    const [dmg,,f]=W[n], p=proficient(n);
+    const monk=S.cls==="Monk"&&p&&!f.includes("r");
+    const a=f.includes("r")?m[1]:(f.includes("f")||monk)?Math.max(m[0],m[1]):m[0];
+    const archery=S.cls==="Fighter"&&S.style==="Archery"&&f.includes("r")?2:0;
+    const die=monk&&dmg==="1d4"?"1d6":dmg;
+    return {n,hit:a+(p?2:0)+archery,dmg:die+(a?sign(a):""),p};
+  });
+  if(S.cls==="Monk"){const a=Math.max(m[0],m[1]);attacks.push({n:"Unarmed Strike",hit:a+2,dmg:"1d6"+(a?sign(a):""),p:true})}
+  return {sc,m,c,inv,gold,ac,worn,speed,prof,skill,hp,attacks,armorProf,feats};
+}
+
+const opt=(v,cur,label=v)=>`<option value="${esc(v)}"${String(v)===String(cur)?" selected":""}>${esc(label)}</option>`;
+const sel=(id,cur,items,blank="Choose...")=>`<select id="${id}" data-k="${id}">${opt("",cur,blank)}${items.map(x=>Array.isArray(x)?opt(x[0],cur,x[1]):opt(x,cur)).join("")}</select>`;
+const inp=(id,label,cur,ph="")=>`<label>${label}<br><input class="wide" id="${id}" data-k="${id}" value="${esc(cur)}" placeholder="${esc(ph)}"></label>`;
+const checks=(key,items,chosen,max,locked=[])=>items.map(n=>{
+  const on=chosen.includes(n), lk=locked.includes(n);
+  return `<label class="c"><input type="checkbox" id="${key}-${esc(n)}" data-list="${key}" value="${esc(n)}"${on||lk?" checked":""}${lk||(!on&&chosen.length>=max)?" disabled":""}> ${esc(n)}${lk?" <span class=mute>(already yours)</span>":""}</label>`}).join("");
+const invText=inv=>Object.entries(inv).map(([n,q])=>esc(n)+(q>1?" x"+q:"")).join(", ")||"Nothing yet";
+
+const STEPS=["You","Class","Background","Species","Abilities","Skills","Gear","Sheet"];
+const V=[
+()=>`<h2>Who are you playing?</h2>${inp("name","Character name",S.name)}${inp("player","Your name",S.player)}
+<label>Backstory<br><textarea id="story" data-k="story" rows="8">${esc(S.story)}</textarea></label>`,
+()=>{const c=C[S.cls];return `<h2>Class</h2>${sel("cls",S.cls,Object.keys(C))}
+${c?`<p>${CLASSINFO[S.cls]}</p><details><summary>Compare all classes</summary>${guide(Object.keys(C),CLASSINFO,S.cls)}</details>`:guide(Object.keys(C),CLASSINFO)}
+${c?`<p>Hit die d${c.hd}. Saving throws: ${c.sv.map(i=>AB[i]).join(" and ")}.<br>Armor: ${c.ar}. Weapons: ${c.wp}.</p><p class="mute">A bigger hit die means more hit points. Saving throws are rolls to resist danger. Armor and weapons list what you know how to use: simple weapons are easy ones, martial weapons are for trained fighters.</p>`:""}
+${c?.order?`<label>${S.cls==="Cleric"?"Divine":"Primal"} Order ${sel("order",S.order,c.order)}</label><p class="mute">A role you take on. Pick the one that sounds more fun.</p>${guide(c.order,CHOICEINFO,S.order)}`:""}
+${c?.style?`<label>Fighting style ${sel("style",S.style,["Archery","Defense","Great Weapon Fighting","Two-Weapon Fighting"])}</label>${guide(["Archery","Defense","Great Weapon Fighting","Two-Weapon Fighting"],CHOICEINFO,S.style)}`:""}`},
+()=>{const b=bg(),cb=S.cbg,abOpts=AB.map((a,i)=>[i,a]);return `<h2>Background</h2><select id="bg" data-k="bg">${opt("",S.bg,"Choose...")}${Object.entries(BGGROUPS).map(([g,names])=>`<optgroup label="${esc(g)}">${names.map(n=>opt(n,S.bg)).join("")}</optgroup>`).join("")}${opt("Custom",S.bg,"Fill in my own")}</select>
+${b&&S.bg!=="Custom"?`<p>${esc(b.story)}</p><p><b>You get these automatically. There is nothing to pick.</b></p><p><b>Feat, ${esc(b.feat)}:</b> ${esc(FEATINFO[b.feat]||"Ask your DM what this feat does.")}</p>`:""}
+${FEATPICK.includes(S.bg)?`<label>This background lets you pick a different feat (optional) ${sel("bgFeat",S.bgFeat,[...ORIGINS,...DARKGIFTS],"Keep "+BG[S.bg].feat)}</label>`:""}
+${S.bg==="Custom"?`<p class="mute">For a background from a book you own, or one your DM approved.</p>${inp("cbg.name","Background name",cb.name)}
+<p>Its three abilities</p><div class="row">${[0,1,2].map(i=>sel("cbg.ab."+i,cb.ab[i]??"",abOpts)).join("")}</div>
+<p>Its two skills</p><div class="row">${[0,1].map(i=>sel("cbg.sk."+i,cb.sk[i]??"",ALL)).join("")}</div>
+${inp("cbg.tool","Tool",cb.tool)}<label>Origin feat ${sel("cbg.feat",cb.feat,ORIGINS)}</label>${FEATINFO[cb.feat]?`<p>${esc(FEATINFO[cb.feat])}</p>`:""}${inp("cbg.kit","Equipment, separated by commas",cb.kit)}${inp("cbg.gp","Gold",cb.gp)}`
+:b?`<p>Skills: ${b.sk.join(", ")}<br>Tool: ${b.tool}<br>Feat: ${b.feat}<br>Abilities it can raise: ${b.ab.map(i=>AB[i]).join(", ")}</p>`:""}
+<p class="mute">Your background is what you did before adventuring. It gives two skills, a tool, gear, higher abilities and a feat (a special perk).</p><h3>Feat reference</h3><p class="mute">Just for reading. Your background chooses your feat for you. Humans also pick a bonus feat on the Species screen.</p>${featGuide()}<h3>Compare backgrounds</h3><p class="mute">The Common group suits any world. The others come from particular books and settings, so ask your DM before picking one.</p>${Object.entries(BGGROUPS).map(([g,names])=>`<details><summary>${esc(g)} (${names.length})</summary><ul>${names.map(n=>`<li><b>${esc(n)}:</b> ${esc(BG[n].story)} <span class="mute">${esc(BG[n].sk.join(", "))}. Feat: ${esc(BG[n].feat)}.</span></li>`).join("")}</ul></details>`).join("")}`},
+()=>`<h2>Species and homeland</h2><p class="mute">Your species is the kind of person you are.</p><label>Species ${sel("species",S.species,SPECIES)}</label>${guide(SPECIES,SPECIESINFO,S.species)}
+${LIN[S.species]?`<label>${LIN[S.species][0]} ${sel("lineage",S.lineage,Object.keys(LIN[S.species][1]))}</label>${guide(Object.keys(LIN[S.species][1]),S.species==="Dragonborn"?Object.fromEntries(Object.entries(LIN.Dragonborn[1]).map(([k,v])=>[k,`breathe ${v} at enemies, and take half damage from ${v}`])):LIN[S.species][1],S.lineage)}`:""}
+${S.species==="Elf"?`<label>Keen Senses skill ${sel("spSkill",S.spSkill,["Insight","Perception","Survival"])}</label>`:""}
+${S.species==="Human"?`<label>Bonus skill ${sel("spSkill",S.spSkill,ALL)}</label><label>Bonus origin feat ${sel("lineage",S.lineage,ORIGINS)}</label>${FEATINFO[S.lineage]?`<p>${esc(FEATINFO[S.lineage])}</p>`:'<p class="mute">Skilled is a good pick if you are unsure.</p>'}<details><summary>See all the choices</summary>${guide(ORIGINS,FEATINFO,S.lineage)}</details>`:""}
+${picksSize()?`<label>Size ${sel("size",S.size,["Medium","Small"])}</label>`:""}
+${picksCast()?`<label>Ability for species spells ${sel("castAb",S.castAb,[3,4,5].map(i=>[i,AB[i]]))}</label>`:""}
+${S.species?`<h3>What your species gives you</h3>${bullets(traits(derive()))}`:""}
+<label>Homeland (optional) ${sel("home",S.home,Object.keys(HOMES),"Not decided")}</label>
+<p><b>You don't need to pick a homeland.</b> It isn't important yet, and you can settle it with your DM once your backstory is known.</p>
+<p class="mute">Any species can come from any of the eight countries of the Eightfold Accord.${HOMES[S.home]?` ${esc(S.home)} has large ${HOMES[S.home]} communities.`:""}</p>${inp("lang","Two languages besides Common",S.lang,"e.g. Dwarvish, Elvish")}<p class="mute">Everyone speaks Common. Pick two from: ${LANGUAGES}.</p>`,
+()=>{const b=bg(),sc=scores(),bs=boosts(),abl=(b?.ab||[]).filter(x=>x!=="").map(i=>[+i,AB[+i]]);return `<h2>Ability scores</h2>
+<p>Roll here (4d6, drop the lowest) or type totals you rolled at home. Then give each score to an ability.</p>
+${S.rolls.map((r,i)=>`<div class="row"><b>Roll ${i+1}</b><input id="rolls.${i}" data-k="rolls.${i}" type="number" min="3" max="18" value="${esc(r)}" style="width:80px" aria-label="Roll ${i+1} total"><button data-act="roll" data-i="${i}">Roll dice</button><span class="mute">${S.dice[i]&&r==S.dice[i].t?"dice "+esc(S.dice[i].d.join(", ")):r!==""?"typed in":""}</span>${r!==""&&(r<3||r>18)?'<span class="bad">must be 3 to 18</span>':""}</div>`).join("")}
+<div class="row"><button data-act="all">Roll all six</button><button data-act="array">Use standard array instead</button></div>
+<h3>Assign</h3><p class="mute">Put your highest numbers in what your character is best at.</p>${guide(AB,ABILITYINFO)}${BEST[S.cls]?`<p><b>For your ${esc(S.cls)}:</b> ${esc(BEST[S.cls][2])}<br>★ most important &nbsp; ☆ also helpful</p>`:'<p class="mute">Choose a class and the abilities it needs will be highlighted here.</p>'}
+${AB.map((a,i)=>`<div class="row rec${rank(i)}"><span style="width:130px">${star([i,a])[1]}</span>${sel("slot."+i,S.slot[i],S.rolls.map((r,j)=>[j,r===""?`Roll ${j+1} (empty)`:`Roll ${j+1}: ${r}`]).filter(([j])=>!S.slot.some((s,k)=>k!==i&&s!==""&&+s===j)))}<span>${sc[i]==null?"":`${bs[i]?"+"+bs[i]+" = ":""}<b>${sc[i]}</b> (${sign(mod(sc[i]))})`}</span></div>`).join("")}
+<h3>Background increase</h3>${!b?'<p class="mute">Choose a background first.</p>':`${sel("boost",S.boost,[["21","+2 to one and +1 to another"],["111","+1 to all three"]])}
+${S.boost==="21"?`<div class="row">+2 ${sel("b2",S.b2,abl.map(star))} +1 ${sel("b1",S.b1,abl.filter(([i])=>String(i)!==S.b2).map(star))}</div>`:""}`}`},
+()=>{const c=C[S.cls];if(!c)return"<h2>Skills</h2><p>Choose a class first.</p>";const d=derive();return `<h2>Skills and spells</h2>
+<p>Pick ${c.n} from your class (${S.skills.length} picked).</p><p class="mute">A skill you pick adds +2 whenever you roll to do that kind of thing.</p>${c.sk.map(n=>`<div>${checks("skills",[n],S.skills,c.n,[...bgSkills(),S.spSkill])}<div class="mute note">${SKILLINFO[n]}</div></div>`).join("")}
+${c.expert?`<h3>Expertise: pick ${c.expert}</h3>${checks("expert",[...d.prof],S.expert,c.expert)}`:""}
+${MASTERS[S.cls]?`<h3>Weapon Mastery: pick ${MASTERS[S.cls]}</h3><p class="mute">Each weapon has a special effect you can use. The word after each weapon is its effect.</p>${guide(Object.keys(PROPERTY),PROPERTY)}${masteryChoices().map(w=>checks("mastery",[w],S.mastery,MASTERS[S.cls]).replace(` ${w}</label>`,` ${w} (${MASTERY[w]})</label>`)).join("")}`:""}
+${S.cls==="Artificer"?inp("artisan","One kind of artisan's tools",S.artisan,"e.g. Smith's Tools"):""}
+${S.cls==="Warlock"?`<label>Eldritch Invocation ${sel("invocation",S.invocation,INVOCATIONS)}</label><p class="mute">A special power from your patron. Pick one.</p>${guide(INVOCATIONS,CHOICEINFO,S.invocation)}`:""}
+<h3>Your level 1 features</h3>${bullets(features(d))}
+${c.sp?`<h3>Spells</h3><p class="mute">A cantrip is a small spell you can cast as often as you like. Level 1 spells are stronger and use up a spell slot, which comes back after resting.</p><p>Pick any you like. <b>★ Highlighted spells are good choices if you are new.</b></p><button data-act="suggest">Fill empty spots with the recommended ones</button>${c.sp[0]?spellPicker("pickC",0,"Cantrips"):""}${spellPicker("pickS",1,S.cls==="Wizard"?"Spellbook spells (you prepare 4 of them each day)":"Level 1 spells")}<h3>Something else?</h3><p class="mute">A spell from another book that your DM approved. It counts toward your number.</p>${c.sp[0]?inp("cantrips","Other cantrips, separated by commas",S.cantrips):""}${inp("spells","Other level 1 spells, separated by commas",S.spells)}`:""}`},
+()=>{const c=C[S.cls],d=derive();return `<h2>Gear and gold</h2>
+${c?`<label>Class starting equipment ${`<select id="kit" data-k="kit">${c.kit.map((k,i)=>opt(i,S.kit,(k[0]?k[0].split(",").join(", ")+" and ":"")+k[1]+" gp")).join("")}</select>`}</label>`:"<p>Choose a class first.</p>"}
+${bg()&&S.bg!=="Custom"?`<label class="c"><input type="checkbox" id="bgGold" data-k="bgGold"${S.bgGold?" checked":""}> Take 50 gp instead of background equipment</label>`:""}
+<p><b>You have:</b> ${invText(d.inv)}</p><p><b>Gold left:</b> ${d.gold} gp &middot; <b>Armor Class:</b> ${d.ac} (${esc(d.worn)})</p>
+<p class="mute">Pick the ready-made kit if you are unsure; it has what your class needs. "gp" means gold pieces. A "pack" is a bundle of adventuring supplies.</p><h3>Shop (optional)</h3><table>${[...Object.keys(ARMOR),...Object.keys(W),...Object.keys(GEAR)].map(n=>{const q=S.bought[n]||0;return `<tr><td>${esc(n)}<br><span class="mute">${esc(itemInfo(n))}</span></td><td>${price(n)} gp</td><td><button data-act="buy" data-i="${esc(n)}"${price(n)>d.gold?" disabled":""}>Buy</button>${q?` <button data-act="sell" data-i="${esc(n)}">Return (${q})</button>`:""}</td></tr>`}).join("")}</table>`},
+()=>{const d=derive(),b=bg(),c=d.c,missing=[];
+if(!c)missing.push("class");if(!b)missing.push("background");if(!S.species)missing.push("species");if((LIN[S.species]||S.species==="Human")&&!S.lineage||["Elf","Human"].includes(S.species)&&!S.spSkill||picksSize()&&!S.size||picksCast()&&S.castAb==="")missing.push("species choices");
+if(d.sc.includes(null))missing.push("ability scores");if(b&&boosts().reduce((a,v)=>a+v,0)!==3)missing.push("background increase");
+if(c&&S.skills.length<c.n)missing.push("class skills");
+if(c?.sp&&(S.pickC.length+names(S.cantrips).length<spellMax(0)||S.pickS.length+names(S.spells).length<spellMax(1)))missing.push("spells");
+if(S.mastery.length<(MASTERS[S.cls]||0))missing.push("weapon mastery");if(c?.order&&!S.order||c?.style&&!S.style||S.cls==="Warlock"&&!S.invocation||S.cls==="Artificer"&&!S.artisan)missing.push("class choices");if(S.expert.length<(c?.expert||0))missing.push("expertise");if(d.gold<0)missing.push("gold is below zero, return something");
+const stat=(l,v)=>`<div>${l}<b>${v}</b></div>`,cast=c?.sp?d.m[c.sp[2]]:null;
+return `<h2>${esc(S.name||"Unnamed")}</h2><p>Level 1 ${esc(S.species)} ${esc(S.cls)} &middot; ${esc(S.bg==="Custom"?S.cbg.name:S.bg)} &middot; ${esc(S.home)}${S.player?" &middot; played by "+esc(S.player):""}</p>
+${missing.length?`<p class="bad">Still needed: ${missing.join(", ")}</p>`:""}
+<div class="stats">${AB.map((a,i)=>stat(a,d.sc[i]==null?"-":`${d.sc[i]} (${sign(d.m[i])})`)).join("")}</div><br>
+<div class="stats">${stat("Hit points",d.hp??"-")}${stat("Armor Class",d.ac)}${stat("Initiative",sign(d.m[1]+(d.feats.includes("Alert")?2:0)))}${stat("Speed",d.speed)}${stat("Proficiency","+2")}${stat("Passive Perception",10+d.skill("Perception"))}${stat("Gold",d.gold)}${cast!=null?stat("Spell save DC",10+cast)+stat("Spell attack",sign(2+cast)):""}</div>
+<details><summary>What do these numbers mean?</summary>${guide(Object.keys(TERMS),TERMS)}</details>
+<h3>Saving throws</h3><p>${AB.map((a,i)=>`${a} ${sign(d.m[i]+(c?.sv.includes(i)?2:0))}${c?.sv.includes(i)?" ●":""}`).join(" · ")}</p>
+<h3>Skills</h3><p>${ALL.map(n=>`${n} ${sign(d.skill(n))}${d.prof.has(n)?" ●":""}`).join(" · ")}</p>
+<h3>Attacks</h3><table><tr><th>Weapon</th><th>To hit</th><th>Damage</th></tr>${d.attacks.map(a=>`<tr><td>${esc(a.n)}${a.p?"":" (not proficient)"}</td><td>${sign(a.hit)}</td><td>${a.dmg}</td></tr>`).join("")}</table>
+<h3>Proficiencies</h3><p>Armor: ${esc(d.armorProf||"-")}<br>Weapons: ${esc(c?.wp||"-")}${S.order==="Protector"||S.order==="Warden"?", Martial":""}<br>Tools: ${esc([c?.tool,S.artisan,b?.tool].filter(Boolean).join(", ")||"-")}<br>Languages: Common${S.lang?", "+esc(S.lang):""}</p>
+<p>Feats: ${esc(d.feats.join(", ")||"-")}${S.style?" · Fighting style: "+esc(S.style):""}${S.order?" · Order: "+esc(S.order):""}</p>
+${c?`<h3>${esc(S.cls)} features</h3>${bullets(features(d))}`:""}
+${S.species?`<h3>${esc(S.species)} traits</h3>${bullets(traits(d))}`:""}
+${c?.sp&&pickedSpells().length?`<h3>Spells</h3>${[["Cantrips",[...S.pickC,...names(S.cantrips)]],[S.cls==="Wizard"?"Spellbook":"Level 1",[...S.pickS,...names(S.spells)]]].filter(x=>x[1].length).map(([t,l])=>`<p><b>${t}</b></p>${bullets(l.map(n=>SPELLINFO[n]?`${n}: ${SPELLINFO[n]}`:n))}`).join("")}`:""}
+<h3>Equipment</h3><p>${invText(d.inv)}</p><h3>Backstory</h3><p style="white-space:pre-wrap">${esc(S.story)}</p>
+<div class="row noprint"><button data-act="print">Print or save as PDF</button><button data-act="download">Download file for your DM</button><label class="c">Open a saved file <input type="file" id="load" accept=".json"></label><button data-act="reset">Start over</button></div>`}
+];
+
+function render(){
+  const focus=document.activeElement?.id;
+  nav.innerHTML=STEPS.map((s,i)=>`<button data-act="go" data-i="${i}"${i===S.step?' class="on"':""}>${s}</button>`).join("");
+  view.innerHTML=V[S.step]()+(S.step<7?`<p class="row"><button data-act="go" data-i="${S.step+1}">Next</button></p>`:"");
+  if(focus)document.getElementById(focus)?.focus();
+  save();
+}
+const nav=document.getElementById("nav"),view=document.getElementById("view");
+
+function set(path,v){const p=path.split("."),last=p.pop();p.reduce((o,k)=>o[k],S)[last]=v}
+function roll(i){
+  const d=[0,0,0,0].map(()=>1+Math.floor(Math.random()*6)), t=d.reduce((a,v)=>a+v,0)-Math.min(...d);
+  S.rolls[i]=String(t);S.dice[i]={d,t};
+}
+document.addEventListener("input",e=>{const k=e.target.dataset.k;if(k&&e.target.matches("textarea,input:not([type=checkbox])")){set(k,e.target.value);save()}});
+document.addEventListener("change",e=>{
+  const t=e.target,k=t.dataset.k,l=t.dataset.list;
+  if(t.id==="load"){const f=t.files[0];if(f)f.text().then(x=>{try{const o=JSON.parse(x);if(!Array.isArray(o.rolls))throw 0;S=Object.assign(fresh(),o);render()}catch(err){alert("That file is not a saved character.")}});return}
+  if(l){S[l]=t.checked?[...S[l],t.value]:S[l].filter(x=>x!==t.value)}
+  else if(k){
+    set(k,t.type==="checkbox"?t.checked:t.value);
+    if(k==="cls")Object.assign(S,{skills:[],expert:[],mastery:[],invocation:"",artisan:"",order:"",style:"",kit:0,pickC:[],pickS:[],cantrips:"",spells:""});
+    if(k==="kit")S.kit=+S.kit;
+    if(k==="bg")Object.assign(S,{bgFeat:"",b2:"",b1:"",expert:[],bgGold:false});
+    if(k==="species")Object.assign(S,{lineage:"",spSkill:"",size:"",castAb:""});
+    const taken=[...bgSkills(),S.spSkill];S.skills=S.skills.filter(x=>!taken.includes(x));
+    if(k==="order"){S.mastery=[];S.pickC=S.pickC.slice(0,spellMax(0))}
+  }
+  render();
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;const a=b.dataset.act,i=b.dataset.i;
+  if(a==="go"){S.step=+i;render();scrollTo(0,0);return}
+  if(a==="roll")roll(+i);
+  if(a==="all")for(let n=0;n<6;n++)roll(n);
+  if(a==="array"){S.rolls=["15","14","13","12","10","8"];S.dice=[]}
+  if(a==="buy"&&derive().gold>=price(i))S.bought[i]=(S.bought[i]||0)+1;
+  if(a==="sell"&&S.bought[i])S.bought[i]--;
+  if(a==="suggest"&&SUGGEST[S.cls])[["pickC",0,S.cantrips],["pickS",1,S.spells]].forEach(([key,n,other])=>{
+    const room=Math.max(0,spellMax(n)-S[key].length-names(other).length);
+    S[key]=[...S[key],...recommended(n).filter(x=>!S[key].includes(x)).slice(0,room)];
+  });
+  if(a==="print"){window.print();return}
+  if(a==="download"){
+    const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));
+    l.download=(S.name||"character").replace(/[^\w-]+/g,"-")+".json";l.click();return}
+  if(a==="reset"){if(!confirm("Erase this character and start over?"))return;S=fresh()}
+  render();
+});
+render();
+</script>
+</body>
+</html>
